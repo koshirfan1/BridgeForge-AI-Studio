@@ -70,6 +70,15 @@ test('paste uses the given time, or the end of the track when taken', () => {
   assert.notEqual(next.clips[1].fx, first.fx, 'effects are copied, not shared');
 });
 
+test('markers can be named, coloured and deleted', () => {
+  const t = T.mark(T.mark(T.create(), 2), 5);
+  const named = T.editMarker(T.editMarker(t, 5, { name: 'Intro' }), 5, { color: '#ff0000' });
+  assert.deepEqual(named.labels[5], { name: 'Intro', color: '#ff0000' });
+  assert.equal(T.editMarker(t, 9, { name: 'x' }), t);
+  const gone = T.removeMarker(named, 5);
+  assert.deepEqual([gone.markers, gone.labels], [[2], {}]);
+});
+
 test('keep closes gaps; undo and redo', () => {
   const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
   const cut = T.keep(t, 1, [[0, 2], [5, 10]]);

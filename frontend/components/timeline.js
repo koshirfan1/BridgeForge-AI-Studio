@@ -3,6 +3,7 @@ let playing = null;
 let tool = 'select';
 let snapping = true;
 let copied = null;
+let marker = null;
 
 // Add a copy of a clip and select it.
 function place(source, at) {
@@ -94,6 +95,13 @@ function drawTimeline() {
   const marks = tl().markers.map(m => {
     const i = el('i', 'mark');
     i.style.left = m * scale + 'px';
+    const label = tl().labels?.[m];
+    if (label?.color) i.style.background = label.color;
+    // The line lets clicks through; the small flag on top selects the marker.
+    const flag = el('b', 'flag');
+    flag.title = label?.name || 'Marker at ' + T.timecode(m);
+    flag.onclick = e => { e.stopPropagation(); marker = m; seek(m); render(); };
+    i.append(flag);
     return i;
   });
   $('tracks').replaceChildren(...lanes, ...marks, head);

@@ -27,3 +27,5 @@ button:disabled{opacity:.5;cursor:default}
 .head,.mark{position:absolute;top:0;bottom:0;pointer-events:none}
 .head{width:2px;background:#fff}
 .mark{width:1px;background:#ffb347}
+.flag{position:absolute;top:0;left:-5px;width:11px;height:11px;border-radius:2px;background:inherit;pointer-events:auto;cursor:pointer}
+#markerColor{width:44px;height:30px;padding:2px;vertical-align:middle}

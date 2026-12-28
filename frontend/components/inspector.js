@@ -5,11 +5,22 @@ function inspect() {
   $('info').textContent = c
     ? `${c.name} on ${c.track}. Starts ${c.start.toFixed(2)} s, lasts ${T.len(c).toFixed(2)} s (source ${c.in.toFixed(2)} to ${c.out.toFixed(2)}).`
     : 'Select a clip on the timeline.';
+  const picked = tl().markers.includes(marker);
+  $('markerBox').hidden = !picked;
+  if (picked) {
+    $('markerTime').textContent = T.timecode(marker);
+    $('markerName').value = tl().labels?.[marker]?.name || '';
+    $('markerColor').value = tl().labels?.[marker]?.color || '#ffb347';
+  }
   for (const key of EFFECTS) {
     $(key).disabled = c?.track !== 'V1';
     $(key).checked = !!c?.fx[key];
   }
 }
+
+$('markerName').onchange = () => apply(T.editMarker(tl(), marker, { name: $('markerName').value }));
+$('markerColor').onchange = () => apply(T.editMarker(tl(), marker, { color: $('markerColor').value }));
+$('markerDelete').onclick = () => apply(T.removeMarker(tl(), marker));
 
 for (const key of EFFECTS) {
   $(key).onchange = () => {

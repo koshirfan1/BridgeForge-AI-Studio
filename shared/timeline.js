@@ -48,6 +48,14 @@
     return { ...t, clips: t.clips.filter(o => o !== other).map(o => o === c ? whole : o) };
   }
   const remove = (t, id) => ({ ...t, clips: t.clips.filter(c => c.id !== id) });
+  // Markers stay plain times, so older projects still open; names and colours sit beside them.
+  const editMarker = (t, at, patch) => t.markers.includes(at)
+    ? { ...t, labels: { ...t.labels, [at]: { ...t.labels?.[at], ...patch } } } : t;
+  function removeMarker(t, at) {
+    if (!t.markers.includes(at)) return t;
+    const { [at]: gone, ...labels } = t.labels || {};
+    return { ...t, markers: t.markers.filter(m => m !== at), labels };
+  }
   // Put a copy of a clip at a time on its own track, or after the track if that spot is taken.
   function paste(t, clip, at) {
     const c = { ...clip, id: t.nextId, start: Math.max(0, at), fx: { ...clip.fx } };
@@ -110,6 +118,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);
