@@ -2,6 +2,14 @@ const head = el('div', 'head');
 let playing = null;
 let tool = 'select';
 let snapping = true;
+let copied = null;
+
+// Add a copy of a clip and select it.
+function place(source, at) {
+  const id = tl().nextId;
+  selected = id;
+  apply(T.paste(tl(), source, at));
+}
 const snapped = (time, skip) => (snapping ? T.snap(tl(), time, 8 / scale, skip, [playhead]) : time);
 
 // Snap whichever end of a dragged clip is closer to something.
@@ -160,6 +168,17 @@ function setTool(name) {
 const actions = {
   select: () => setTool('select'),
   razor: () => setTool('razor'),
+  copy: () => {
+    if (!clip()) return say('Select a clip first.');
+    copied = clip();
+    say('Copied ' + copied.name);
+  },
+  paste: () => (copied ? place(copied, playhead) : say('Copy a clip first.')),
+  duplicate: () => {
+    const c = clip();
+    if (!c) return say('Select a clip first.');
+    place(c, c.start + T.len(c));
+  },
   snap: () => { snapping = !snapping; $('snap').classList.toggle('on', snapping); },
   rippleRemove: () => clip() && apply(T.rippleRemove(tl(), selected)),
   split: () => apply(T.split(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
@@ -185,7 +204,7 @@ $('zoom').oninput = () => { scale = +$('zoom').value; drawTimeline(); };
 document.onkeydown = e => {
   if (e.target.matches('input, select')) return;
   const key = e.key.toLowerCase();
-  const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge', k: 'split' }[key]
+  const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge', k: 'split', c: 'copy', v: 'paste', d: 'duplicate' }[key]
     : e.shiftKey && key === 'delete' ? 'rippleRemove'
     : { v: 'select', c: 'razor', s: 'snap', m: 'mark', delete: 'remove' }[key];
   const run = name ? actions[name] : !e.ctrlKey && keys[key];

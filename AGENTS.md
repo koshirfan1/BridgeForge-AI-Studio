@@ -30,6 +30,7 @@ Every code folder has a README.md with what is done and what is left.
 10. Phase 1.1 (part): Select (V) and Razor (C) tools, ripple delete (Shift+Delete) with a test. Not yet run.
 11. Added logo (`frontend/assets/logo.svg`) to the header; the window icon uses `frontend/assets/logo.png` if present (must be copied by hand). Not yet run.
 12. Phase 1.2 (part): drag clip edges to trim, snapping (S) with a magnet button, with a test. Split moved from S to Ctrl+K. Not yet run.
+13. Phase 1.2 (part): copy, paste at playhead and duplicate (Ctrl+C/V/D) with a test. Not yet run.
 
 ## Next, in order
 1. Run the app and fix errors.

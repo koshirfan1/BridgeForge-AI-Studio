@@ -61,6 +61,15 @@ test('trim range stops at the source and the neighbour; snap finds close edges',
   assert.equal(T.snap(cut, 11.9, 0.2, 2), 11.9, 'a clip does not snap to itself');
 });
 
+test('paste uses the given time, or the end of the track when taken', () => {
+  const t = T.add(T.create(), m, 'V1');
+  const [first] = t.clips;
+  assert.equal(T.paste(t, first, 20).clips[1].start, 20);
+  const next = T.paste(t, first, 5);
+  assert.deepEqual([next.clips[1].id, next.clips[1].start], [2, 10]);
+  assert.notEqual(next.clips[1].fx, first.fx, 'effects are copied, not shared');
+});
+
 test('keep closes gaps; undo and redo', () => {
   const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
   const cut = T.keep(t, 1, [[0, 2], [5, 10]]);

@@ -48,6 +48,12 @@
     return { ...t, clips: t.clips.filter(o => o !== other).map(o => o === c ? whole : o) };
   }
   const remove = (t, id) => ({ ...t, clips: t.clips.filter(c => c.id !== id) });
+  // Put a copy of a clip at a time on its own track, or after the track if that spot is taken.
+  function paste(t, clip, at) {
+    const c = { ...clip, id: t.nextId, start: Math.max(0, at), fx: { ...clip.fx } };
+    if (clash(t, c)) c.start = end(t, c.track);
+    return { ...t, nextId: t.nextId + 1, clips: [...t.clips, c] };
+  }
   // How far one edge of a clip can be dragged: limited by its source and its neighbours.
   function trimRange(t, id, edge) {
     const c = t.clips.find(o => o.id === id);
@@ -104,6 +110,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);
