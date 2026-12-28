@@ -47,7 +47,7 @@
     const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
       near(a.start + len(a), b.start) && near(a.out, b.in) &&
       look(a.fx) === look(b.fx);
-    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1]);
+    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null]);
     const right = t.clips.find(o => joins(c, o));
     const other = right || t.clips.find(o => joins(o, c));
     if (!other) return t;
@@ -117,6 +117,23 @@
   // Point every clip that uses a missing file at its replacement.
   const relink = (t, path, m) => ({ ...t, clips: t.clips.map(c => c.path === path
     ? { ...c, path: m.path, name: m.name, duration: m.duration, out: Math.min(c.out, m.duration) } : c) });
+  // Volume keyframes are stored in source time, so split and trim keep them in place.
+  function volumeAt(c, at) {
+    const keys = c.fx.volumeKeys, s = c.in + at - c.start;
+    if (!keys?.length) return c.fx.volume ?? 1;
+    const i = keys.findIndex(k => k[0] > s);
+    if (i === 0) return keys[0][1];
+    if (i < 0) return keys.at(-1)[1];
+    const [a, va] = keys[i - 1], [b, vb] = keys[i];
+    return va + (vb - va) * (s - a) / (b - a);
+  }
+  function setKey(t, id, at, value) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c || at < c.start - 1e-6 || at > c.start + len(c) + 1e-6) return t;
+    const s = +(c.in + at - c.start).toFixed(3);
+    const keys = [...(c.fx.volumeKeys || []).filter(k => Math.abs(k[0] - s) > 0.05), [s, value]].sort((a, b) => a[0] - b[0]);
+    return keys.length > 20 ? t : change(t, id, { fx: { ...c.fx, volumeKeys: keys } });
+  }
   // Seconds as HH:MM:SS:FF.
   function timecode(seconds, fps = 30) {
     const frames = Math.round(seconds * fps), s = Math.floor(frames / fps);
@@ -126,6 +143,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

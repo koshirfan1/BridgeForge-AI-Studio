@@ -23,6 +23,10 @@ function inspect() {
     $(key).disabled = !(c?.track[0] === 'V' || (key === 'volume' && c?.track[0] === 'A'));
     $(key).value = c?.fx[key] ?? neutral;
   }
+  const keys = c?.fx.volumeKeys?.length || 0;
+  $('addKey').disabled = !c;
+  $('clearKeys').disabled = !keys;
+  $('keyInfo').textContent = keys ? `${keys} volume keyframe(s). They replace the Volume slider.` : '';
 }
 
 $('markerName').onchange = () => apply(T.editMarker(tl(), marker, { name: $('markerName').value }));
@@ -37,7 +41,19 @@ for (const key of Object.keys(SLIDERS)) {
   };
 }
 
-for (const key of EFFECTS) { = () => {
+$('addKey').onclick = () => {
+  const c = clip();
+  if (c && !apply(T.setKey(tl(), c.id, playhead, Number($('volume').value)))) say('Put the playhead inside the selected clip.');
+};
+$('clearKeys').onclick = () => {
+  const c = clip();
+  if (!c) return;
+  const { volumeKeys, ...fx } = c.fx;
+  apply(T.change(tl(), c.id, { fx }));
+};
+
+for (const key of EFFECTS) {
+  $(key).onchange = () => {
     const c = clip();
     if (c) apply(T.change(tl(), c.id, { fx: { ...c.fx, [key]: $(key).checked } }));
   };

@@ -41,6 +41,8 @@ Every code folder has a README.md with what is done and what is left.
 
 19. Any number of video and audio tracks (buttons), overlays on V2+ export over V1, images can be added from the media list, colour sliders show in the preview. 21 tests pass; UI not checked by hand. Phase 1 still needs: linked audio, multi-select, ripple/roll/slip/slide, keyframes.
 
+20. Fixed a syntax error in `inspector.js` (introduced with change 18) that broke the UI. Added volume keyframes and a UI syntax test. 23 tests pass; UI not checked by hand.
+
 ## Next, in order
 1. Run the app and fix errors.
 2. Captions. 3. Claude planner and MCP server.

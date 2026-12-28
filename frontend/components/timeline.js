@@ -145,6 +145,10 @@ function seek(time, c) {
 const sounds = new Map();
 function syncSound() {
   const video = $('video');
+  // A media element cannot go above 100%; louder levels are heard in the export.
+  const level = c => Math.min(1, Math.max(0, T.volumeAt(c, playhead)));
+  const main = tl().clips.find(c => c.id === playing);
+  if (main) video.volume = level(main);
   const live = video.paused ? [] : tl().clips.filter(c => c.track[0] === 'A' && c.id !== playing && urlOf(c) &&
     playhead >= c.start && playhead < c.start + T.len(c));
   for (const [id, sound] of sounds) if (!live.some(c => c.id === id)) { sound.pause(); sounds.delete(id); }
@@ -152,6 +156,7 @@ function syncSound() {
     if (!sounds.has(c.id)) sounds.set(c.id, new Audio(urlOf(c)));
     const sound = sounds.get(c.id), want = c.in + playhead - c.start;
     sound.playbackRate = video.playbackRate;
+    sound.volume = level(c);
     if (Math.abs(sound.currentTime - want) > 0.3) sound.currentTime = want;
     if (sound.paused) sound.play().catch(() => {});
   }

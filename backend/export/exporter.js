@@ -12,7 +12,19 @@ const adjust = fx => {
   const b = num(fx.brightness, -0.3, 0.3, 0), c = num(fx.contrast, 0.5, 1.5, 1), s = num(fx.saturation, 0, 2, 1);
   return b === 0 && c === 1 && s === 1 ? '' : `,eq=brightness=${b}:contrast=${c}:saturation=${s}`;
 };
-const volume = fx => (num(fx.volume, 0, 2, 1) === 1 ? '' : `,volume=${num(fx.volume, 0, 2, 1)}`);
+const volume = c => {
+  const level = v => num(v, 0, 2, 1);
+  // Key times are relative to the start of the trimmed input.
+  const keys = (Array.isArray(c.fx.volumeKeys) ? c.fx.volumeKeys : []).slice(0, 20)
+    .filter(k => Number.isFinite(k?.[0])).map(([s, v]) => [+(s - c.in).toFixed(3), level(v)]).sort((a, b) => a[0] - b[0]);
+  if (!keys.length) return level(c.fx.volume) === 1 ? '' : `,volume=${level(c.fx.volume)}`;
+  let expr = String(keys.at(-1)[1]);
+  for (let i = keys.length - 1; i > 0; i--) {
+    const [a, va] = keys[i - 1], [b, vb] = keys[i];
+    expr = `if(lt(t,${b}),${va}+(${vb - va})*(t-(${a}))/${Math.max(0.001, b - a)},${expr})`;
+  }
+  return `,volume='if(lt(t,${keys[0][0]}),${keys[0][1]},${expr})':eval=frame`;
+};
 
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
 module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
@@ -37,7 +49,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     const i = input(c, info.image), j = parts.length;
     graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
     graph.push(info.hasAudio
-      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c.fx)}[a${j}]`
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
@@ -57,13 +69,13 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
       `${top}[o${k}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
     top = `[t${k}]`;
     if (info.hasAudio) {
-      graph.push(`[${i}:a]${STEREO}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c.fx)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
+      graph.push(`[${i}:a]${STEREO}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
       overlaySound.push(`[s${k}]`);
     }
   }
   graph.push(`${top}format=yuv420p[v]`);
   const music = on(c => c.track[0] === 'A').map((c, k) => {
-    graph.push(`[${input(c)}:a]${STEREO},adelay=${Math.round(c.start * 1000)}:all=1${volume(c.fx)}[m${k}]`);
+    graph.push(`[${input(c)}:a]${STEREO}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
     return `[m${k}]`;
   });
   music.push(...overlaySound);
