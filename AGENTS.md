@@ -28,5 +28,7 @@ Every code folder has a README.md with what is done and what is left.
 2. Split and merge. 3. Captions. 4. Scene detection. 5. Claude planner and MCP server.
 
 ## Rules
+One command runs everything: `npm start` from the project root (frontend and backend together).
+Only one `package.json` and one `node_modules`, both at the project root. Never add them inside subfolders, including `backend/mcp`.
 Never modify source media. The user approves a plan before it is applied. FFmpeg is called with argument arrays, never a shell string.
 Leftover `ai-agent/` and `video-engine/` folders are unused (delete permission is off).
