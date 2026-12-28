@@ -4,8 +4,7 @@ BridgeForge AI Studio: Electron desktop video editor driven by AI edit plans.
 Every code folder has a README.md with what is done and what is left.
 
 ## Status
-- v0.1 is written but has NEVER been run or tested.
-- `package.json` and `node_modules` exist. Next: `npm test`, then `npm start`.
+- v0.1: 28 tests pass on this PC and the app launches. The UI has NOT been checked by hand.
 - No git repo yet.
 
 ## Where things are
@@ -45,9 +44,14 @@ Every code folder has a README.md with what is done and what is left.
 
 21. Added slip (`,` `.`) and roll (`[` `]`), and `tests/ui.test.js`, which runs the UI scripts against a fake page. 24 tests pass; not checked by hand. Phase 1 still needs: linked audio, multi-select, ripple/slide trim, zoom/position keyframes.
 
+22. Project files are validated before use; silence removal also cuts linked (detached) audio; "boring" requests find silence; added a Reel 9:16 export preset (`tests/hardening.test.js`). 28 tests pass; UI not checked by hand.
+
 ## Next, in order
-1. Run the app and fix errors.
-2. Captions. 3. Claude planner and MCP server.
+1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
+2. Media: thumbnails, bins, search (prompt phase 2).
+3. Captions: reuse Claude Bridge `transcribe`.
+4. Claude connection: install `bridge-plugin/` (needs PLUGIN_STORE outside the Desktop root), then show Claude's plan in the app for approval.
+5. Proxies and hardware encoding (h264_qsv), then colour and audio controls.
 
 ## Rules
 One command runs everything: `npm start` from the project root (frontend and backend together).

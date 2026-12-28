@@ -27,6 +27,9 @@ const ICONS = {
 ICONS.markerDelete = ICONS.remove;
 
 for (const [id, shape] of Object.entries(ICONS)) {
-  document.getElementById(id).insertAdjacentHTML('afterbegin',
+  const button = document.getElementById(id);
+  // The name becomes a tooltip; the toolbar shows just the icon.
+  button.title = (button.textContent || id).trim();
+  button.insertAdjacentHTML('afterbegin',
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`);
 }

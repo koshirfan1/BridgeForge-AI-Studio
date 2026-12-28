@@ -8,6 +8,7 @@
     <select id="preset" aria-label="Export preset">
         <option value="youtube">YouTube 1080p</option>
         <option value="draft">Draft 720p</option>
+        <option value="reel">Reel 9:16 (1080×1920)</option>
     </select>
     <button id="export" class="go">Export MP4</button> <button id="cancel" hidden>Cancel export</button><span id="status" role="status"></span>
 </header>
@@ -16,7 +17,7 @@
     <p>Click a file to add it to the timeline.</p>
     <div id="list"></div>
 </aside>
-<main><video id="video" controls></video></main>
+<main><video id="video" controls></video><p id="hint">Import media, then click a file to put it on the timeline.</p></main>
 <aside>
     <h2>Inspector</h2>
     <p id="info"></p>
@@ -40,13 +41,19 @@
     <ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button>
 </aside>
 <footer>
-    <button id="select" class="on">Select (V)</button> <button id="razor">Razor (C)</button> <button id="snap" class="on">Snap (S)</button> <button id="copy">Copy (Ctrl+C)</button> <button id="paste">Paste (Ctrl+V)</button> <button id="duplicate">Duplicate (Ctrl+D)</button> <button id="undo">Undo</button> <button id="redo">Redo</button> <button id="split">Split (Ctrl+K)</button> <button
-        id="merge">Merge (Ctrl+J)</button>
-    <button id="trimStart">Trim start to playhead</button> <button id="trimEnd">Trim end to playhead</button>
-    <button id="remove">Delete</button> <button id="rippleRemove">Ripple delete (Shift+Del)</button> <button id="mark">Add marker (M)</button> <button id="scenes">Detect scenes</button>
-    <button id="addVideo">+ Video track</button>
-    <button id="detach">Detach audio</button> <button id="slipBack">Slip left (,)</button> <button id="slipForward">Slip right (.)</button> <button id="rollBack">Roll left ([)</button> <button id="rollForward">Roll right (])</button> <button id="addAudio">+ Audio track</button>
-    <label>Zoom <input type="range" id="zoom" min="4" max="80" value="20"></label> <span id="time"></span>
+    <div class="toolbar">
+        <button id="select" class="on">Select (V)</button><button id="razor">Razor (C)</button><button id="snap" class="on">Snap (S)</button><i></i>
+        <button id="undo">Undo</button><button id="redo">Redo</button><i></i>
+        <button id="split">Split (Ctrl+K)</button><button id="merge">Merge (Ctrl+J)</button><button id="trimStart">Trim start to playhead</button><button id="trimEnd">Trim end to playhead</button><i></i>
+        <button id="copy">Copy (Ctrl+C)</button><button id="paste">Paste (Ctrl+V)</button><button id="duplicate">Duplicate (Ctrl+D)</button><button id="remove">Delete</button><button id="rippleRemove">Ripple delete (Shift+Del)</button><i></i>
+        <button id="mark">Add marker (M)</button><button id="scenes">Detect scenes</button>
+        <span id="time"></span>
+        <label>Zoom <input type="range" id="zoom" min="4" max="80" value="20"></label>
+    </div>
+    <div class="toolbar">
+        <button id="addVideo">+ Video track</button><button id="addAudio">+ Audio track</button><i></i>
+        <button id="detach">Detach audio</button><button id="slipBack">Slip left (,)</button><button id="slipForward">Slip right (.)</button><button id="rollBack">Roll left ([)</button><button id="rollForward">Roll right (])</button>
+    </div>
     <div id="timeline">
         <div id="tracks"></div>
     </div>

@@ -2,6 +2,11 @@
 
 ## Unreleased (2026-12-28)
 
+- Security: opened project files are checked (numbers, track names, local media paths only).
+- Fixed: removing silence now also cuts linked (detached) audio.
+- Fixed: "Remove boring parts" finds silence.
+- New: Reel 9:16 (1080×1920) export preset, centre crop.
+
 - Any number of video and audio tracks; higher video tracks export as overlays. Images can now be added from the media list. Colour sliders show in the preview. (This supersedes the preview notes below.)
 
 - Per-clip brightness, contrast, saturation (V1) and volume (V1, A1, A2). They show in the export, not yet in the preview.

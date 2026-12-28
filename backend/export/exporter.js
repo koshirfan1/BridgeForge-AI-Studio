@@ -28,13 +28,16 @@ const volume = c => {
 
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
 module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
+  T.check(timeline);
   const on = test => timeline.clips.filter(test).sort((a, b) => a.start - b.start);
   const video = on(c => c.track === 'V1');
   // Higher video tracks are drawn over V1, lowest first.
   const upper = on(c => c.track[0] === 'V' && c.track !== 'V1').sort((a, b) => a.track.slice(1) - b.track.slice(1) || a.start - b.start);
   if (!video.length && !upper.length) throw new Error('Add a clip to a video track first.');
   const total = Math.max(0, ...[...video, ...upper].map(c => c.start + T.len(c)));
-  const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : [1280, 720, 27];
+  const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : preset === 'reel' ? [1080, 1920, 18] : [1280, 720, 27];
+  // A reel fills the tall frame and crops the sides; landscape presets keep the whole picture.
+  const fit = preset === 'reel' ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}` : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
   const inputs = [], graph = [], parts = [];
   let n = 0, cursor = 0;
   const input = (c, image) => { inputs.push(...(image ? ['-loop', '1'] : []), '-ss', String(c.in), '-t', String(T.len(c)), '-i', c.path); return n++; };
@@ -47,7 +50,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     }
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
-    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
+    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
       ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
       : `${silent(d)}[a${j}]`);

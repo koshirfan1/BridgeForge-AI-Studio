@@ -11,6 +11,7 @@ const scenes = require('../analysis/scenes');
 const exportTimeline = require('../export/exporter');
 const store = require('../projects/project-store');
 const { plan } = require('../ai/planner');
+const T = require('../../shared/timeline');
 
 const json = [{ name: 'BridgeForge project', extensions: ['bfproj'] }];
 const types = [{ name: 'Media', extensions: ['mp4', 'mov', 'mkv', 'wav', 'mp3', 'jpg', 'jpeg', 'png'] }];
@@ -50,8 +51,9 @@ const handlers = {
       if (response === 0) source = autosavePath(file);
     }
     const p = await store.read(source);
-    const found = await load(p.media || (p.clips || []).map(c => c.path));
-    return { file, media: found, timeline: p.timeline, recovered: source !== file };
+    const timeline = T.check(p.timeline);
+    const found = await load((p.media || timeline.clips.map(c => c.path)).filter(T.local));
+    return { file, media: found, timeline, recovered: source !== file };
   },
   save: async ({ file, data }) => {
     const target = file || (await dialog.showSaveDialog({ filters: json })).filePath;

@@ -95,8 +95,29 @@
     return { ...t, clips: t.clips.filter(o => o !== c).map(o =>
       o.track === c.track && o.start > c.start ? { ...o, start: o.start - len(c) } : o) };
   }
-  // Keep only the given source ranges of a clip and close the gaps on its track.
+  // A project file may come from someone else, and its values end up in FFmpeg arguments.
+  const local = p => typeof p === 'string' && /^([a-zA-Z]:[\\/]|\/(?!\/))/.test(p) && /\.(mp4|mov|mkv|wav|mp3|jpe?g|png)$/i.test(p);
+  function check(t) {
+    const ok = c => c && local(c.path) && /^[VA][1-9]\d?$/.test(c.track) && [c.start, c.in, c.out].every(Number.isFinite) && c.start >= 0 && c.in >= 0 && c.out > c.in;
+    if (!Array.isArray(t?.clips) || !t.clips.every(ok) || !(t.markers || []).every(Number.isFinite)) throw new Error('This project has invalid clip data, so it was not loaded.');
+    return t;
+  }
+  // Keep the same source ranges in a clip and in its linked audio, so they stay in sync.
   function keep(t, id, ranges) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c?.link) return keepOne(t, id, ranges);
+    let next = t;
+    const made = [];
+    for (const o of group(t, [id])) {
+      const first = next.nextId, after = keepOne(next, o.id, ranges);
+      if (after !== next) made.push(after.clips.filter(x => x.id >= first).map(x => x.id));
+      next = after;
+    }
+    const link = new Map(made.flatMap(ids => ids.map((x, i) => [x, made[0][i]])));
+    return { ...next, clips: next.clips.map(x => link.has(x.id) ? { ...x, link: link.get(x.id) } : x) };
+  }
+  // Keep only the given source ranges of a clip and close the gaps on its track.
+  function keepOne(t, id, ranges) {
     const c = t.clips.find(o => o.id === id);
     if (!c) return t;
     let at = c.start, nextId = t.nextId;
@@ -200,6 +221,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
+  const api = { local, check, create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);
