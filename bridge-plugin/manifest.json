@@ -1,0 +1,21 @@
+{
+  "name": "bridgeforge",
+  "version": "1.0.0",
+  "author": "BridgeForge",
+  "description": "Edit BridgeForge project files (.bfproj). Never changes source media.",
+  "level": 3,
+  "runtime": "node",
+  "entry": "index.mjs",
+  "tools": [
+    { "name": "create_project", "description": "{project} new empty .bfproj" },
+    { "name": "show_project", "description": "{project} media, clips and markers" },
+    { "name": "import_media", "description": "{project, file} add a media file (uses ffprobe)" },
+    { "name": "add_clip", "description": "{project, file, track?} put imported media at the end of a track" },
+    { "name": "cut_clip", "description": "{project, clip, at} split at a timeline time in seconds" },
+    { "name": "trim_clip", "description": "{project, clip, start?, end?} new start or end time on the timeline" },
+    { "name": "move_clip", "description": "{project, clip, start, track?}" },
+    { "name": "delete_clip", "description": "{project, clip, ripple?}" },
+    { "name": "add_effect", "description": "{project, clip, effect: cinematic|loudness, on?}" },
+    { "name": "add_marker", "description": "{project, at, name?}" }
+  ]
+}

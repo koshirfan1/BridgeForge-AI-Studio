@@ -14,14 +14,14 @@ Master plan (10 phases) measured against the code as of 2026-12-28. The app itse
 | 7 Motion graphics | - | Titles, lower thirds, templates |
 | 8 AI assistant | Offline keyword planner with approve step | Claude planner, chat panel |
 | 9 Analysis | Silence, scene changes | Speech to text, faces, objects, quality |
-| 10 Claude bridge | - | MCP server in `backend/mcp/` |
+| 10 Claude bridge | Plugin for the existing Claude Bridge (`bridge-plugin/`), not yet installed | Export, captions, audio and colour tools |
 
 ## Next, in order
 
 1. **Run it.** `npm test`, `npm start`, make the first git commit. Fix what breaks.
 2. **Real timeline data model** (project version 3): a `tracks[]` list, linked video/audio, and an ordered `effects[]` per clip with keyframes. Phases 4 to 6 all depend on this.
 3. **One command layer.** The UI, the AI planner and the MCP server call the same named operations (`cut_clip`, `trim_clip`, `add_effect`...), so there is one behaviour and one set of tests.
-4. **MCP server** (`backend/mcp/`) on that layer. It edits a project file; the user approves before export.
+4. **Bridge plugin** moves onto that layer. No separate MCP server: the existing Claude Bridge is the connection.
 5. **Preview that matches export**: canvas compositor, then proxies, then `h264_qsv`/`h264_nvenc` with a `libx264` fallback.
 6. **Media library** (thumbnails, waveform, bins), then captions (faster-whisper), audio, colour, titles.
 

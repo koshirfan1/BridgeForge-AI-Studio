@@ -1,0 +1,94 @@
+// Claude Bridge plugin. stdin: {tool, args, root}. stdout: the result. A non-zero exit is an error.
+// timeline.cjs is a copy of ../shared/timeline.js made before installing, so the approved code is fixed.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const T = createRequire(import.meta.url)('./timeline.cjs');
+const fail = message => { throw new Error(message); };
+
+function inside(root, name) {
+  if (typeof name !== 'string' || !name) fail('A file path is needed.');
+  const base = fs.realpathSync(root);
+  const full = path.resolve(base, name);
+  // Follow links on the part that already exists, so a link cannot lead outside the root.
+  let existing = full;
+  while (!fs.existsSync(existing)) existing = path.dirname(existing);
+  const rel = path.relative(base, fs.realpathSync(existing));
+  if (rel.startsWith('..') || path.isAbsolute(rel) || path.relative(base, full).startsWith('..')) fail('The path must be inside the project root.');
+  return full;
+}
+
+const number = (value, name) => (Number.isFinite(value) ? value : fail(`${name} must be a number.`));
+
+function probe(file) {
+  const d = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', file], { encoding: 'utf8' }));
+  return { duration: Number(d.format.duration) || 0, video: d.streams.some(s => s.codec_type === 'video') };
+}
+
+function write(file, project) {
+  if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
+  fs.writeFileSync(file + '.tmp', JSON.stringify(project, null, 2));
+  fs.renameSync(file + '.tmp', file);
+}
+
+function run({ tool, args = {}, root }) {
+  const file = inside(root, args.project);
+  if (!file.endsWith('.bfproj')) fail('project must end in .bfproj');
+  if (tool === 'create_project') {
+    if (fs.existsSync(file)) fail('That project already exists.');
+    write(file, { version: 2, media: [], timeline: T.create() });
+    return 'Project created.';
+  }
+  const project = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const t = project.timeline;
+  if (tool === 'show_project') return JSON.stringify(project, null, 1);
+  if (tool === 'import_media') {
+    const source = inside(root, args.file);
+    if (!/\.(mp4|mov|mkv|wav|mp3)$/i.test(source)) fail('Use mp4, mov, mkv, wav or mp3.');
+    probe(source);
+    if (!project.media.includes(source)) project.media.push(source);
+    write(file, project);
+    return 'Imported ' + path.basename(source);
+  }
+
+  const clip = () => t.clips.find(c => c.id === args.clip) || fail('No clip with id ' + args.clip);
+  let next;
+  if (tool === 'add_clip') {
+    const source = inside(root, args.file);
+    if (!project.media.includes(source)) fail('Import the file first.');
+    const info = probe(source);
+    const track = args.track || (info.video ? 'V1' : 'A1');
+    if (!['V1', 'V2', 'A1', 'A2'].includes(track) || (track[0] === 'V') !== info.video) fail('That track does not fit this file.');
+    next = T.add(t, { path: source, name: path.basename(source), duration: info.duration }, track);
+  } else if (tool === 'cut_clip') next = T.split(t, clip().id, number(args.at, 'at'));
+  else if (tool === 'trim_clip') {
+    next = clip() && t;
+    if (args.start !== undefined) next = T.trimStart(next, args.clip, number(args.start, 'start'));
+    if (args.end !== undefined) next = T.trimEnd(next, args.clip, number(args.end, 'end'));
+  } else if (tool === 'move_clip') {
+    if (args.track && !['V1', 'V2', 'A1', 'A2'].includes(args.track)) fail('Unknown track.');
+    next = T.move(t, clip().id, number(args.start, 'start'), args.track);
+  } else if (tool === 'delete_clip') next = args.ripple ? T.rippleRemove(t, clip().id) : T.remove(t, clip().id);
+  else if (tool === 'add_effect') {
+    if (!['cinematic', 'loudness'].includes(args.effect)) fail('effect must be cinematic or loudness.');
+    const c = clip();
+    next = T.change(t, c.id, { fx: { ...c.fx, [args.effect]: args.on !== false } });
+  } else if (tool === 'add_marker') {
+    const at = +number(args.at, 'at').toFixed(2);
+    next = T.mark(t, at);
+    if (args.name) next = T.editMarker(next, at, { name: String(args.name) });
+  } else fail('Unknown tool: ' + tool);
+
+  if (next === t) fail('Nothing changed: the time or position is not valid for this clip.');
+  write(file, { ...project, timeline: next });
+  return JSON.stringify(next, null, 1);
+}
+
+let input = '';
+process.stdin.on('data', chunk => (input += chunk));
+process.stdin.on('end', () => {
+  try { console.log(run(JSON.parse(input))); }
+  catch (e) { console.error(e.message); process.exit(1); }
+});

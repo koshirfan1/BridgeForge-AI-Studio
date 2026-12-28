@@ -1,4 +1,5 @@
 node_modules/
+bridge-plugin/timeline.cjs
 dist/
 out/
 *.log

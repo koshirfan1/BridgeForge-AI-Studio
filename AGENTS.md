@@ -33,6 +33,7 @@ Every code folder has a README.md with what is done and what is left.
 13. Phase 1.2 (part): copy, paste at playhead and duplicate (Ctrl+C/V/D) with a test. Not yet run.
 14. Phase 1.5 (part): markers can be selected, named, coloured and deleted, with a test. Not yet run.
 15. Added `tests/export.test.js` (real FFmpeg), `CHANGELOG.md`, new `docs/ROADMAP.md` for the 10-phase plan, updated README and architecture. Backend tests passed on a copy outside this PC; not yet run here.
+16. Added `bridge-plugin/` (plugin for the existing Claude Bridge, so no `backend/mcp` server is needed) with `tests/plugin.test.js`. Tested outside this PC; not yet installed.
 
 ## Next, in order
 1. Run the app and fix errors.
