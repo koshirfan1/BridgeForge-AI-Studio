@@ -42,6 +42,13 @@
     return { ...t, clips: t.clips.filter(o => o !== other).map(o => o === c ? whole : o) };
   }
   const remove = (t, id) => ({ ...t, clips: t.clips.filter(c => c.id !== id) });
+  // Delete a clip and pull the later clips on its track back to fill the space.
+  function rippleRemove(t, id) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c) return t;
+    return { ...t, clips: t.clips.filter(o => o !== c).map(o =>
+      o.track === c.track && o.start > c.start ? { ...o, start: o.start - len(c) } : o) };
+  }
   // Keep only the given source ranges of a clip and close the gaps on its track.
   function keep(t, id, ranges) {
     const c = t.clips.find(o => o.id === id);
@@ -65,10 +72,15 @@
   // Point every clip that uses a missing file at its replacement.
   const relink = (t, path, m) => ({ ...t, clips: t.clips.map(c => c.path === path
     ? { ...c, path: m.path, name: m.name, duration: m.duration, out: Math.min(c.out, m.duration) } : c) });
+  // Seconds as HH:MM:SS:FF.
+  function timecode(seconds, fps = 30) {
+    const frames = Math.round(seconds * fps), s = Math.floor(frames / fps);
+    return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60, frames % fps].map(n => String(n).padStart(2, '0')).join(':');
+  }
   const history = now => ({ past: [], now, future: [] });
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, keep, mark, markSource, relink, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

@@ -1,10 +1,11 @@
 const head = el('div', 'head');
 let playing = null;
+let tool = 'select';
 
 const timeAt = e => Math.max(0, (e.clientX - $('tracks').getBoundingClientRect().left) / scale);
 const moveHead = () => {
   head.style.left = playhead * scale + 'px';
-  $('time').textContent = playhead.toFixed(2) + ' s';
+  $('time').textContent = T.timecode(playhead);
 };
 
 function drawTimeline() {
@@ -25,9 +26,15 @@ function drawTimeline() {
       const box = el('div', c.id === selected ? 'clip on' : 'clip', c.name);
       box.style.left = c.start * scale + 'px';
       box.style.width = T.len(c) * scale + 'px';
-      box.draggable = true;
+      box.draggable = tool === 'select';
       box.ondragstart = e => e.dataTransfer.setData('text', `${c.id},${timeAt(e) - c.start}`);
-      box.onclick = e => { e.stopPropagation(); selected = c.id; seek(timeAt(e)); render(); };
+      box.onclick = e => {
+        e.stopPropagation();
+        selected = c.id;
+        if (tool === 'razor' && !apply(T.split(tl(), c.id, timeAt(e)))) say('Too close to the edge of the clip to cut.');
+        seek(timeAt(e));
+        render();
+      };
       lane.append(box);
     }
     return lane;
@@ -64,7 +71,52 @@ $('video').ontimeupdate = () => {
   moveHead();
 };
 
+// Shuttle: L plays forward (press again for 2x, 4x), J steps backwards, K stops.
+let rewind = null, rewindSpeed = 0;
+function stop() {
+  clearInterval(rewind);
+  rewind = null;
+  rewindSpeed = 0;
+  $('video').pause();
+  $('video').playbackRate = 1;
+}
+function play(rate = 1) {
+  stop();
+  seek(playhead);
+  if (!playing) return;
+  $('video').playbackRate = rate;
+  $('video').play().catch(() => {});
+}
+// A video element cannot play backwards, so reverse is a series of seeks.
+function reverse() {
+  const speed = Math.min(rewindSpeed * 2 || 1, 4);
+  stop();
+  rewindSpeed = speed;
+  rewind = setInterval(() => {
+    seek(playhead - 0.1 * speed);
+    if (playhead === 0) stop();
+  }, 100);
+}
+const step = frames => { stop(); seek(playhead + frames / 30); };
+const keys = {
+  ' ': () => (rewind || !$('video').paused ? stop() : play()),
+  k: stop,
+  l: () => play($('video').paused ? 1 : Math.min($('video').playbackRate * 2, 4)),
+  j: reverse,
+  arrowleft: () => step(-1),
+  arrowright: () => step(1)
+};
+
+function setTool(name) {
+  tool = name;
+  for (const id of ['select', 'razor']) $(id).classList.toggle('on', id === tool);
+  drawTimeline();
+}
+
 const actions = {
+  select: () => setTool('select'),
+  razor: () => setTool('razor'),
+  rippleRemove: () => clip() && apply(T.rippleRemove(tl(), selected)),
   split: () => apply(T.split(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
   merge: () => apply(T.merge(tl(), selected)) || say('Select a clip that touches its other half (same file and effects).'),
   trimStart: () => apply(T.trimStart(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
@@ -88,6 +140,9 @@ $('zoom').oninput = () => { scale = +$('zoom').value; drawTimeline(); };
 document.onkeydown = e => {
   if (e.target.matches('input, select')) return;
   const key = e.key.toLowerCase();
-  const name = e.ctrlKey ? { z: 'undo', y: 'redo' }[key] : { s: 'split', j: 'merge', m: 'mark', delete: 'remove' }[key];
-  if (name) { e.preventDefault(); actions[name](); }
+  const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge' }[key]
+    : e.shiftKey && key === 'delete' ? 'rippleRemove'
+    : { v: 'select', c: 'razor', s: 'split', m: 'mark', delete: 'remove' }[key];
+  const run = name ? actions[name] : !e.ctrlKey && keys[key];
+  if (run) { e.preventDefault(); run(); }
 };

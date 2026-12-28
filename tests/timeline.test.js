@@ -38,6 +38,19 @@ test('relink moves every clip of a missing file to the new one', () => {
   assert.deepEqual(next.clips.map(c => [c.path, c.duration, c.out]), [['b.mp4', 12, 4], ['b.mp4', 12, 10]]);
 });
 
+test('timecode counts hours, minutes, seconds and frames', () => {
+  assert.equal(T.timecode(0), '00:00:00:00');
+  assert.equal(T.timecode(3661.5), '01:01:01:15');
+  assert.equal(T.timecode(59.999), '00:01:00:00', 'rounds to the nearest frame');
+});
+
+test('ripple delete closes the space on the same track only', () => {
+  const t = T.add(T.add(T.add(T.create(), m, 'V1'), m, 'V1'), m, 'A1');
+  const later = T.move(t, 3, 12);
+  assert.deepEqual(T.rippleRemove(later, 1).clips.map(c => [c.id, c.start]), [[2, 0], [3, 12]]);
+  assert.equal(T.rippleRemove(later, 99), later);
+});
+
 test('keep closes gaps; undo and redo', () => {
   const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
   const cut = T.keep(t, 1, [[0, 2], [5, 10]]);
