@@ -1,0 +1,32 @@
+# Read this first (main record)
+
+BridgeForge AI Studio: Electron desktop video editor driven by AI edit plans.
+Every code folder has a README.md with what is done and what is left.
+
+## Status
+- v0.1 is written but has NEVER been run or tested.
+- `package.json` is missing: the PC did not approve writing it. The user adds it (line is in README.md), then `npm install`, `npm start`.
+- No git repo yet.
+
+## Where things are
+| Folder | Job |
+|---|---|
+| desktop/ | window and preload bridge |
+| frontend/ | UI |
+| backend/ | processing, one subfolder per job |
+| docs/ | ARCHITECTURE.md, ROADMAP.md |
+
+## Change log (add a line after every change)
+2026-12-28
+1. First version: media import, preview, trim, silence removal, colour, loudness, MP4 export, project save/open.
+2. Added `.gitignore`.
+3. Restructured: `ai-agent/planner.js` -> `backend/ai/`; `video-engine/ffmpeg.js` split into `backend/{utils,media,analysis,editing,export}`; main.js handlers -> `backend/ipc` and `backend/projects`; `renderer.js` split into `frontend/{scripts,components}`; CSS -> `frontend/styles`; architecture and roadmap -> `docs/`.
+4. Added this file and folder READMEs. Added planned folders `backend/captions`, `backend/mcp`. Fixed `.gitignore` so it no longer ignores `backend/projects`.
+
+## Next, in order
+1. Run the app and fix errors.
+2. Split and merge. 3. Captions. 4. Scene detection. 5. Claude planner and MCP server.
+
+## Rules
+Never modify source media. The user approves a plan before it is applied. FFmpeg is called with argument arrays, never a shell string.
+Leftover `ai-agent/` and `video-engine/` folders are unused (delete permission is off).
