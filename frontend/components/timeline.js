@@ -1,6 +1,42 @@
 const head = el('div', 'head');
 let playing = null;
 let tool = 'select';
+let snapping = true;
+const snapped = (time, skip) => (snapping ? T.snap(tl(), time, 8 / scale, skip, [playhead]) : time);
+
+// Snap whichever end of a dragged clip is closer to something.
+function snapStart(start, id) {
+  const c = tl().clips.find(c => c.id === id);
+  if (!c) return start;
+  const length = T.len(c);
+  const moves = [snapped(start, id) - start, snapped(start + length, id) - start - length].filter(d => d);
+  return moves.length ? start + moves.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : start;
+}
+
+// Drag an edge: the clip follows the mouse, and one undo step is saved on release.
+function startTrim(e, c, box, edge) {
+  e.preventDefault();
+  e.stopPropagation();
+  box.draggable = false;
+  selected = c.id;
+  const [min, max] = T.trimRange(tl(), c.id, edge);
+  const stop = c.start + T.len(c), was = edge === 'start' ? c.start : stop;
+  let at = was;
+  const drag = ev => {
+    at = Math.min(max, Math.max(min, snapped(timeAt(ev), c.id)));
+    if (edge === 'start') box.style.left = at * scale + 'px';
+    box.style.width = (edge === 'start' ? stop - at : at - c.start) * scale + 'px';
+  };
+  const done = () => {
+    removeEventListener('pointermove', drag);
+    removeEventListener('pointerup', done);
+    removeEventListener('pointercancel', done);
+    if (at === was || !apply((edge === 'start' ? T.trimStart : T.trimEnd)(tl(), c.id, at))) render();
+  };
+  addEventListener('pointermove', drag);
+  addEventListener('pointerup', done);
+  addEventListener('pointercancel', done);
+}
 
 const timeAt = e => Math.max(0, (e.clientX - $('tracks').getBoundingClientRect().left) / scale);
 const moveHead = () => {
@@ -20,7 +56,7 @@ function drawTimeline() {
       e.preventDefault();
       const [id, grab] = e.dataTransfer.getData('text').split(',').map(Number);
       selected = id;
-      if (!apply(T.move(tl(), id, timeAt(e) - grab, track))) say('That spot is taken, or the track type does not match.');
+      if (!apply(T.move(tl(), id, snapStart(timeAt(e) - grab, id), track))) say('That spot is taken, or the track type does not match.');
     };
     for (const c of tl().clips.filter(c => c.track === track)) {
       const box = el('div', c.id === selected ? 'clip on' : 'clip', c.name);
@@ -35,6 +71,14 @@ function drawTimeline() {
         seek(timeAt(e));
         render();
       };
+      if (tool === 'select') {
+        for (const edge of ['start', 'end']) {
+          const handle = el('b', 'edge ' + edge);
+          handle.onpointerdown = e => startTrim(e, c, box, edge);
+          handle.onclick = e => e.stopPropagation();
+          box.append(handle);
+        }
+      }
       lane.append(box);
     }
     return lane;
@@ -116,6 +160,7 @@ function setTool(name) {
 const actions = {
   select: () => setTool('select'),
   razor: () => setTool('razor'),
+  snap: () => { snapping = !snapping; $('snap').classList.toggle('on', snapping); },
   rippleRemove: () => clip() && apply(T.rippleRemove(tl(), selected)),
   split: () => apply(T.split(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
   merge: () => apply(T.merge(tl(), selected)) || say('Select a clip that touches its other half (same file and effects).'),
@@ -140,9 +185,9 @@ $('zoom').oninput = () => { scale = +$('zoom').value; drawTimeline(); };
 document.onkeydown = e => {
   if (e.target.matches('input, select')) return;
   const key = e.key.toLowerCase();
-  const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge' }[key]
+  const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge', k: 'split' }[key]
     : e.shiftKey && key === 'delete' ? 'rippleRemove'
-    : { v: 'select', c: 'razor', s: 'split', m: 'mark', delete: 'remove' }[key];
+    : { v: 'select', c: 'razor', s: 'snap', m: 'mark', delete: 'remove' }[key];
   const run = name ? actions[name] : !e.ctrlKey && keys[key];
   if (run) { e.preventDefault(); run(); }
 };

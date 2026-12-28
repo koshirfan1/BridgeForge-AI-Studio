@@ -51,6 +51,16 @@ test('ripple delete closes the space on the same track only', () => {
   assert.equal(T.rippleRemove(later, 99), later);
 });
 
+test('trim range stops at the source and the neighbour; snap finds close edges', () => {
+  const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
+  const cut = T.trimStart(t, 2, 12);
+  assert.deepEqual(T.trimRange(cut, 2, 'start'), [10, 19.9]);
+  assert.deepEqual(T.trimRange(cut, 1, 'end'), [0.1, 10]);
+  assert.equal(T.snap(cut, 11.9, 0.2), 12);
+  assert.equal(T.snap(cut, 11, 0.2), 11);
+  assert.equal(T.snap(cut, 11.9, 0.2, 2), 11.9, 'a clip does not snap to itself');
+});
+
 test('keep closes gaps; undo and redo', () => {
   const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
   const cut = T.keep(t, 1, [[0, 2], [5, 10]]);

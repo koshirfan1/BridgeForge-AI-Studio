@@ -17,7 +17,13 @@
   const add = (t, m, track) => ({ ...t, nextId: t.nextId + 1, clips: [...t.clips,
     { id: t.nextId, track, path: m.path, name: m.name, start: end(t, track), in: 0, out: m.duration, duration: m.duration, fx: {} }] });
   const move = (t, id, start, track) => change(t, id, { start: Math.max(0, start), ...(track && { track }) });
-  const trimStart = (t, id, at) => { const c = t.clips.find(o => o.id === id); return c ? change(t, id, { start: at, in: c.in + at - c.start }) : t; };
+  const trimStart = (t, id, at) => {
+    const c = t.clips.find(o => o.id === id);
+    if (!c) return t;
+    const cut = c.in + at - c.start;
+    // Rounding can leave a tiny negative number at the very start of the source.
+    return change(t, id, { start: at, in: cut < 0 && cut > -1e-6 ? 0 : cut });
+  };
   const trimEnd = (t, id, at) => { const c = t.clips.find(o => o.id === id); return c ? change(t, id, { out: c.in + at - c.start }) : t; };
   function split(t, id, at) {
     const c = t.clips.find(o => o.id === id);
@@ -42,6 +48,23 @@
     return { ...t, clips: t.clips.filter(o => o !== other).map(o => o === c ? whole : o) };
   }
   const remove = (t, id) => ({ ...t, clips: t.clips.filter(c => c.id !== id) });
+  // How far one edge of a clip can be dragged: limited by its source and its neighbours.
+  function trimRange(t, id, edge) {
+    const c = t.clips.find(o => o.id === id);
+    const stop = c.start + len(c), others = t.clips.filter(o => o !== c && o.track === c.track);
+    if (edge === 'start') {
+      const before = others.map(o => o.start + len(o)).filter(e => e <= c.start + 1e-6);
+      return [Math.max(0, c.start - c.in, ...before), stop - MIN];
+    }
+    const after = others.map(o => o.start).filter(s => s >= stop - 1e-6);
+    return [c.start + MIN, Math.min(c.start + c.duration - c.in, ...after)];
+  }
+  // The closest clip edge, marker or extra point within reach, or the time itself.
+  function snap(t, time, reach, skip, extra = []) {
+    const points = [0, ...t.markers, ...extra, ...t.clips.filter(c => c.id !== skip).flatMap(c => [c.start, c.start + len(c)])];
+    const best = points.reduce((a, b) => Math.abs(b - time) < Math.abs(a - time) ? b : a);
+    return Math.abs(best - time) <= reach ? best : time;
+  }
   // Delete a clip and pull the later clips on its track back to fill the space.
   function rippleRemove(t, id) {
     const c = t.clips.find(o => o.id === id);
@@ -81,6 +104,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

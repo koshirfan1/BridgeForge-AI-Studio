@@ -19,6 +19,10 @@ button:disabled{opacity:.5;cursor:default}
 .lane::before{content:attr(data-track);position:absolute;left:4px;top:8px;font-size:11px;opacity:.5;pointer-events:none}
 .clip{position:absolute;top:2px;bottom:2px;box-sizing:border-box;padding:6px 8px;overflow:hidden;white-space:nowrap;font-size:12px;background:#3d6ea8;border:1px solid #1b2028;border-radius:4px;cursor:grab}
 .lane[data-track^="A"] .clip{background:#3f8a68}
+.edge{position:absolute;top:0;bottom:0;width:6px;cursor:ew-resize}
+.edge.start{left:0}
+.edge.end{right:0}
+.edge:hover{background:#ffb347}
 .on{outline:2px solid #ffb347;outline-offset:-2px}
 .head,.mark{position:absolute;top:0;bottom:0;pointer-events:none}
 .head{width:2px;background:#fff}

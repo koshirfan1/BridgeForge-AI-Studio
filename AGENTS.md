@@ -29,6 +29,7 @@ Every code folder has a README.md with what is done and what is left.
 9. Phase 1.3 (part): Space play/stop, J/K/L shuttle, arrow keys step one frame, HH:MM:SS:FF timecode with a test. Merge moved from J to Ctrl+J. Not yet run.
 10. Phase 1.1 (part): Select (V) and Razor (C) tools, ripple delete (Shift+Delete) with a test. Not yet run.
 11. Added logo (`frontend/assets/logo.svg`) to the header; the window icon uses `frontend/assets/logo.png` if present (must be copied by hand). Not yet run.
+12. Phase 1.2 (part): drag clip edges to trim, snapping (S) with a magnet button, with a test. Split moved from S to Ctrl+K. Not yet run.
 
 ## Next, in order
 1. Run the app and fix errors.
