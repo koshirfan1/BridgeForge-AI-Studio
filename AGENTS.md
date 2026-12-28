@@ -25,6 +25,7 @@ Every code folder has a README.md with what is done and what is left.
 5. Fixed `frontend/styles/app.css`: added the missing timeline styles (lanes, clips, playhead, markers) and media list style. Not yet run.
 6. Added merge (button and J key; `merge` in `shared/timeline.js`) with a test. Not yet run.
 7. Added scene detection (`backend/analysis/scenes.js`, "Detect scenes" button adds timeline markers) with a test for marker placement. Not yet run.
+8. Added Lucide icons to all buttons (`frontend/scripts/icons.js`). Not yet run. Phase 0 still needs: `npm test`, manual check, `git init` and first commit.
 
 ## Next, in order
 1. Run the app and fix errors.
