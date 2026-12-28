@@ -17,9 +17,11 @@ const volume = fx => (num(fx.volume, 0, 2, 1) === 1 ? '' : `,volume=${num(fx.vol
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
 module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
   const on = test => timeline.clips.filter(test).sort((a, b) => a.start - b.start);
-  if (on(c => c.track === 'V2').length) throw new Error('V2 overlays cannot be exported yet. Move those clips to V1.');
   const video = on(c => c.track === 'V1');
-  if (!video.length) throw new Error('Add a clip to V1 first.');
+  // Higher video tracks are drawn over V1, lowest first.
+  const upper = on(c => c.track[0] === 'V' && c.track !== 'V1').sort((a, b) => a.track.slice(1) - b.track.slice(1) || a.start - b.start);
+  if (!video.length && !upper.length) throw new Error('Add a clip to a video track first.');
+  const total = Math.max(0, ...[...video, ...upper].map(c => c.start + T.len(c)));
   const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : [1280, 720, 27];
   const inputs = [], graph = [], parts = [];
   let n = 0, cursor = 0;
@@ -40,11 +42,31 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
   }
-  graph.push(`${parts.join('')}concat=n=${parts.length}:v=1:a=1[v][main]`);
+  if (total - cursor > 0.05) {
+    const d = total - cursor, k = parts.length;
+    graph.push(`color=c=black:s=${w}x${h}:r=30:d=${d},format=yuv420p,setsar=1[gv${k}]`, `${silent(d)}[ga${k}]`);
+    parts.push(`[gv${k}][ga${k}]`);
+    cursor = total;
+  }
+  graph.push(`${parts.join('')}concat=n=${parts.length}:v=1:a=1[base][main]`);
+  let top = '[base]';
+  const overlaySound = [];
+  for (const [k, c] of upper.entries()) {
+    const info = await probe(c.path), i = input(c, info.image), stop = c.start + T.len(c);
+    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,fps=30${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
+      `${top}[o${k}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
+    top = `[t${k}]`;
+    if (info.hasAudio) {
+      graph.push(`[${i}:a]${STEREO}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c.fx)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
+      overlaySound.push(`[s${k}]`);
+    }
+  }
+  graph.push(`${top}format=yuv420p[v]`);
   const music = on(c => c.track[0] === 'A').map((c, k) => {
     graph.push(`[${input(c)}:a]${STEREO},adelay=${Math.round(c.start * 1000)}:all=1${volume(c.fx)}[m${k}]`);
     return `[m${k}]`;
   });
+  music.push(...overlaySound);
   graph.push(music.length
     ? `[main]${music.join('')}amix=inputs=${music.length + 1}:duration=first:normalize=0,alimiter[a]`
     : '[main]anull[a]');

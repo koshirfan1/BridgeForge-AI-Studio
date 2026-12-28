@@ -39,6 +39,8 @@ Every code folder has a README.md with what is done and what is left.
 
 18. Added per-clip colour sliders and volume, and fixed still-image duration (`tests/adjust.test.js`). 19 tests pass on this PC; app launches; UI not checked by hand. Image preview still missing.
 
+19. Any number of video and audio tracks (buttons), overlays on V2+ export over V1, images can be added from the media list, colour sliders show in the preview. 21 tests pass; UI not checked by hand. Phase 1 still needs: linked audio, multi-select, ripple/roll/slip/slide, keyframes.
+
 ## Next, in order
 1. Run the app and fix errors.
 2. Captions. 3. Claude planner and MCP server.

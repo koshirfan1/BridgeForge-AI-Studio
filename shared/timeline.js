@@ -3,6 +3,13 @@
   const MIN = 0.1;
   const create = () => ({ clips: [], markers: [], nextId: 1 });
   const len = c => c.out - c.in;
+  // Highest video track first, then A1, A2... Old projects have no list and get the four defaults.
+  const tracks = t => {
+    const all = [...new Set(['V1', 'V2', 'A1', 'A2', ...(t.tracks || []), ...t.clips.map(c => c.track)])];
+    const of = kind => all.filter(n => n[0] === kind).sort((a, b) => a.slice(1) - b.slice(1));
+    return [...of('V').reverse(), ...of('A')];
+  };
+  const addTrack = (t, kind) => ({ ...t, tracks: [...(t.tracks || []), kind + (tracks(t).filter(n => n[0] === kind).length + 1)] });
   const end = (t, track) => Math.max(0, ...t.clips.filter(c => !track || c.track === track).map(c => c.start + len(c)));
   const clash = (t, c) => t.clips.some(o => o.id !== c.id && o.track === c.track &&
     c.start < o.start + len(o) - 1e-6 && o.start < c.start + len(c) - 1e-6);
@@ -119,6 +126,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

@@ -23,12 +23,6 @@ function relink(old) {
 }
 
 function addToTimeline(m) {
-  if (/\.(jpe?g|png)$/i.test(m.path)) {
-    $('video').removeAttribute('src');
-    $('video').poster = m.url;
-    delete $('video').dataset.url;
-    return say('Images cannot go on the timeline yet.');
-  }
   const id = tl().nextId;
   const next = T.add(tl(), m, /\.(mp3|wav)$/i.test(m.path) ? 'A1' : 'V1');
   selected = id;

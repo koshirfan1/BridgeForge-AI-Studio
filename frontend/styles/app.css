@@ -13,7 +13,7 @@ button:disabled{opacity:.5;cursor:default}
 .item{display:block;width:100%;text-align:left;margin-bottom:4px;overflow-wrap:anywhere}
 
 /* Timeline: clips, markers and playhead are placed in pixels from the left of #tracks. */
-#timeline{margin-top:8px;overflow-x:auto}
+#timeline{margin-top:8px;overflow:auto;max-height:34vh}
 #tracks{position:relative;width:max-content;min-width:100%}
 .lane{position:relative;height:34px;margin-bottom:3px;background:#1b2028}
 .lane::before{content:attr(data-track);position:absolute;left:4px;top:8px;font-size:11px;opacity:.5;pointer-events:none}

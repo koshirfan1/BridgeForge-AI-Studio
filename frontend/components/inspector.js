@@ -15,12 +15,12 @@ function inspect() {
     $('markerColor').value = tl().labels?.[marker]?.color || '#ffb347';
   }
   for (const key of EFFECTS) {
-    $(key).disabled = c?.track !== 'V1';
+    $(key).disabled = c?.track[0] !== 'V';
     $(key).checked = !!c?.fx[key];
   }
   for (const [key, neutral] of Object.entries(SLIDERS)) {
     // Colour belongs to V1; volume also works on the audio tracks.
-    $(key).disabled = !(c?.track === 'V1' || (key === 'volume' && c?.track[0] === 'A'));
+    $(key).disabled = !(c?.track[0] === 'V' || (key === 'volume' && c?.track[0] === 'A'));
     $(key).value = c?.fx[key] ?? neutral;
   }
 }
@@ -33,6 +33,7 @@ for (const key of Object.keys(SLIDERS)) {
   $(key).onchange = () => {
     const c = clip();
     if (c) apply(T.change(tl(), c.id, { fx: { ...c.fx, [key]: Number($(key).value) } }));
+    seek(playhead);
   };
 }
 

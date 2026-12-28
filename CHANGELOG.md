@@ -2,6 +2,8 @@
 
 ## Unreleased (2026-12-28)
 
+- Any number of video and audio tracks; higher video tracks export as overlays. Images can now be added from the media list. Colour sliders show in the preview. (This supersedes the preview notes below.)
+
 - Per-clip brightness, contrast, saturation (V1) and volume (V1, A1, A2). They show in the export, not yet in the preview.
 - Fixed: still images had almost no length; they now last up to 5 s and export. Preview does not show them yet.
 - 19 tests pass on this PC; `npm start` launches without console errors. The UI has not been checked by hand.

@@ -55,7 +55,7 @@ const moveHead = () => {
 
 function drawTimeline() {
   const width = Math.max(T.end(tl()) + 30, 60) * scale + 'px';
-  const lanes = ['V2', 'V1', 'A1', 'A2'].map(track => {
+  const lanes = T.tracks(tl()).map(track => {
     const lane = el('div', 'lane');
     lane.dataset.track = track;
     lane.style.width = width;
@@ -111,7 +111,7 @@ function drawTimeline() {
 // The clip on the highest track at a time. The small allowance covers rounding where two clips touch.
 function topAt(time, prefer) {
   const here = tl().clips.filter(c => time >= c.start - 1e-6 && time < c.start + T.len(c) - 1e-6);
-  return here.find(c => c.id === prefer) || ['V2', 'V1', 'A1', 'A2'].map(t => here.find(c => c.track === t)).find(Boolean);
+  return here.find(c => c.id === prefer) || T.tracks(tl()).map(t => here.find(c => c.track === t)).find(Boolean);
 }
 const urlOf = c => media.find(m => m.path === c.path)?.url;
 
@@ -122,9 +122,21 @@ function seek(time, c) {
   c ||= topAt(playhead, selected);
   playing = c?.id;
   const video = $('video');
+  // Show the colour sliders in the monitor. The export is the accurate result.
+  const fx = c?.fx || {};
+  video.style.filter = `brightness(${1 + (fx.brightness ?? 0)}) contrast(${fx.contrast ?? 1}) saturate(${fx.saturation ?? 1})`;
   if (!c) return video.pause();
   const url = urlOf(c);
   if (!url) { video.pause(); return say('Media file is missing: ' + c.path); }
+  // A still image is shown as the poster; playback does not run through it yet.
+  if (/\.(jpe?g|png)$/i.test(c.path)) {
+    video.pause();
+    video.removeAttribute('src');
+    delete video.dataset.url;
+    video.load();
+    video.poster = url;
+    return;
+  }
   if (video.dataset.url !== url) { video.removeAttribute('poster'); video.src = url; video.dataset.url = url; }
   video.currentTime = c.in + playhead - c.start;
 }
@@ -251,6 +263,8 @@ const actions = {
   redo: () => { hist = T.redo(hist); changed(); }
 };
 for (const [id, run] of Object.entries(actions)) $(id).onclick = run;
+$('addVideo').onclick = () => apply(T.addTrack(tl(), 'V'));
+$('addAudio').onclick = () => apply(T.addTrack(tl(), 'A'));
 $('zoom').oninput = () => { scale = +$('zoom').value; drawTimeline(); };
 
 document.onkeydown = e => {

@@ -60,7 +60,7 @@ function run({ tool, args = {}, root }) {
     if (!project.media.includes(source)) fail('Import the file first.');
     const info = probe(source);
     const track = args.track || (info.video ? 'V1' : 'A1');
-    if (!['V1', 'V2', 'A1', 'A2'].includes(track) || (track[0] === 'V') !== info.video) fail('That track does not fit this file.');
+    if (!/^[VA][1-9]$/.test(track) || (track[0] === 'V') !== info.video) fail('That track does not fit this file.');
     next = T.add(t, { path: source, name: path.basename(source), duration: info.duration }, track);
   } else if (tool === 'cut_clip') next = T.split(t, clip().id, number(args.at, 'at'));
   else if (tool === 'trim_clip') {
@@ -68,7 +68,7 @@ function run({ tool, args = {}, root }) {
     if (args.start !== undefined) next = T.trimStart(next, args.clip, number(args.start, 'start'));
     if (args.end !== undefined) next = T.trimEnd(next, args.clip, number(args.end, 'end'));
   } else if (tool === 'move_clip') {
-    if (args.track && !['V1', 'V2', 'A1', 'A2'].includes(args.track)) fail('Unknown track.');
+    if (args.track && !/^[VA][1-9]$/.test(args.track)) fail('Unknown track.');
     next = T.move(t, clip().id, number(args.start, 'start'), args.track);
   } else if (tool === 'delete_clip') next = args.ripple ? T.rippleRemove(t, clip().id) : T.remove(t, clip().id);
   else if (tool === 'add_effect') {
