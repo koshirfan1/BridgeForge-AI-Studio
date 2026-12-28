@@ -66,10 +66,19 @@ $('video').ontimeupdate = () => {
 
 const actions = {
   split: () => apply(T.split(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
+  merge: () => apply(T.merge(tl(), selected)) || say('Select a clip that touches its other half (same file and effects).'),
   trimStart: () => apply(T.trimStart(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   trimEnd: () => apply(T.trimEnd(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   remove: () => clip() && apply(T.remove(tl(), selected)),
   mark: () => apply(T.mark(tl(), playhead)),
+  scenes: () => {
+    const c = clip();
+    if (!c) return say('Select a clip on the timeline first.');
+    job('Detecting scenes', async () => {
+      const times = await forge.scenes({ file: c.path });
+      return apply(T.markSource(tl(), c.id, times)) ? 'Scene markers added.' : 'No new scene changes found in this clip.';
+    });
+  },
   undo: () => { hist = T.undo(hist); changed(); },
   redo: () => { hist = T.redo(hist); changed(); }
 };
@@ -79,6 +88,6 @@ $('zoom').oninput = () => { scale = +$('zoom').value; drawTimeline(); };
 document.onkeydown = e => {
   if (e.target.matches('input, select')) return;
   const key = e.key.toLowerCase();
-  const name = e.ctrlKey ? { z: 'undo', y: 'redo' }[key] : { s: 'split', m: 'mark', delete: 'remove' }[key];
+  const name = e.ctrlKey ? { z: 'undo', y: 'redo' }[key] : { s: 'split', j: 'merge', m: 'mark', delete: 'remove' }[key];
   if (name) { e.preventDefault(); actions[name](); }
 };

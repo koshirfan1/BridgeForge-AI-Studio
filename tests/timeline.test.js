@@ -13,6 +13,31 @@ test('add, split, trim, move', () => {
   assert.equal(T.trimStart(t, 1, 1).clips[0].in, 1);
 });
 
+test('merge rejoins a split clip from either side', () => {
+  const t = T.add(T.create(), m, 'V1');
+  const cut = T.split(t, 1, 4);
+  for (const id of [1, 2]) {
+    const [c, ...rest] = T.merge(cut, id).clips;
+    assert.equal(rest.length, 0);
+    assert.deepEqual([c.id, c.start, c.in, c.out], [id, 0, 0, 10]);
+  }
+  assert.equal(T.merge(t, 1), t, 'nothing to join');
+  const graded = T.change(cut, 2, { fx: { cinematic: true } });
+  assert.equal(T.merge(graded, 1), graded, 'different effects stay apart');
+});
+
+test('scene times become timeline markers inside the clip only', () => {
+  const t = T.trimStart(T.add(T.create(), m, 'V1'), 1, 2);
+  assert.deepEqual(T.markSource(t, 1, [1, 5, 12]).markers, [5]);
+  assert.equal(T.markSource(t, 1, [1]), t);
+});
+
+test('relink moves every clip of a missing file to the new one', () => {
+  const t = T.split(T.add(T.create(), m, 'V1'), 1, 4);
+  const next = T.relink(t, 'a.mp4', { path: 'b.mp4', name: 'b', duration: 12 });
+  assert.deepEqual(next.clips.map(c => [c.path, c.duration, c.out]), [['b.mp4', 12, 4], ['b.mp4', 12, 10]]);
+});
+
 test('keep closes gaps; undo and redo', () => {
   const t = T.add(T.add(T.create(), m, 'V1'), m, 'V1');
   const cut = T.keep(t, 1, [[0, 2], [5, 10]]);

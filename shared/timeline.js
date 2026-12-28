@@ -26,6 +26,21 @@
     return { ...t, nextId: t.nextId + 1, clips: [...t.clips.map(o => o === c ? { ...c, out: cut } : o),
       { ...c, id: t.nextId, start: at, in: cut }] };
   }
+  // Join a clip with the piece that touches it on the timeline and in the source (undoes a split).
+  function merge(t, id) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c) return t;
+    const near = (x, y) => Math.abs(x - y) < 1e-3;
+    const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
+      near(a.start + len(a), b.start) && near(a.out, b.in) &&
+      !!a.fx.cinematic === !!b.fx.cinematic && !!a.fx.loudness === !!b.fx.loudness;
+    const right = t.clips.find(o => joins(c, o));
+    const other = right || t.clips.find(o => joins(o, c));
+    if (!other) return t;
+    const [a, b] = right ? [c, other] : [other, c];
+    const whole = { ...c, start: a.start, in: a.in, out: b.out };
+    return { ...t, clips: t.clips.filter(o => o !== other).map(o => o === c ? whole : o) };
+  }
   const remove = (t, id) => ({ ...t, clips: t.clips.filter(c => c.id !== id) });
   // Keep only the given source ranges of a clip and close the gaps on its track.
   function keep(t, id, ranges) {
@@ -40,10 +55,20 @@
       o.track === c.track && o.start > c.start ? { ...o, start: o.start - gone } : o), ...parts] };
   }
   const mark = (t, at) => ({ ...t, markers: [...new Set([...t.markers, +at.toFixed(2)])].sort((a, b) => a - b) });
+  // Put a marker where each source time inside this clip lands on the timeline.
+  const markSource = (t, id, times) => {
+    const c = t.clips.find(o => o.id === id);
+    if (!c) return t;
+    const next = times.filter(s => s > c.in && s < c.out).reduce((n, s) => mark(n, c.start + s - c.in), t);
+    return next.markers.length === t.markers.length ? t : next;
+  };
+  // Point every clip that uses a missing file at its replacement.
+  const relink = (t, path, m) => ({ ...t, clips: t.clips.map(c => c.path === path
+    ? { ...c, path: m.path, name: m.name, duration: m.duration, out: Math.min(c.out, m.duration) } : c) });
   const history = now => ({ past: [], now, future: [] });
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, remove, keep, mark, history, commit, undo, redo };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, keep, mark, markSource, relink, history, commit, undo, redo };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

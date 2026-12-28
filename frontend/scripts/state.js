@@ -4,6 +4,8 @@ let media = [], hist = T.history(T.create()), selected = null, playhead = 0, fil
 const tl = () => hist.now;
 const clip = () => tl().clips.find(c => c.id === selected);
 const data = () => ({ media: media.map(m => m.path), timeline: tl() });
+let savedState = JSON.stringify(data());
+const unsaved = () => JSON.stringify(data()) !== savedState;
 const say = text => { $('status').textContent = text; };
 
 function el(tag, cls, text = '') {

@@ -23,10 +23,12 @@ Every code folder has a README.md with what is done and what is left.
 3. Restructured: `ai-agent/planner.js` -> `backend/ai/`; `video-engine/ffmpeg.js` split into `backend/{utils,media,analysis,editing,export}`; main.js handlers -> `backend/ipc` and `backend/projects`; `renderer.js` split into `frontend/{scripts,components}`; CSS -> `frontend/styles`; architecture and roadmap -> `docs/`.
 4. Added this file and folder READMEs. Added planned folders `backend/captions`, `backend/mcp`. Fixed `.gitignore` so it no longer ignores `backend/projects`.
 5. Fixed `frontend/styles/app.css`: added the missing timeline styles (lanes, clips, playhead, markers) and media list style. Not yet run.
+6. Added merge (button and J key; `merge` in `shared/timeline.js`) with a test. Not yet run.
+7. Added scene detection (`backend/analysis/scenes.js`, "Detect scenes" button adds timeline markers) with a test for marker placement. Not yet run.
 
 ## Next, in order
 1. Run the app and fix errors.
-2. Split and merge. 3. Captions. 4. Scene detection. 5. Claude planner and MCP server.
+2. Captions. 3. Claude planner and MCP server.
 
 ## Rules
 One command runs everything: `npm start` from the project root (frontend and backend together).

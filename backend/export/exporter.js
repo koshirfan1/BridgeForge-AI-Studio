@@ -1,3 +1,4 @@
+const fs = require('fs/promises');
 const run = require('../utils/run');
 const probe = require('../media/probe');
 const T = require('../../shared/timeline');
@@ -6,7 +7,7 @@ const GRADE = ',eq=contrast=1.08:saturation=1.1,colorbalance=rs=-0.04:bs=0.05:rh
 const STEREO = 'aresample=48000,aformat=channel_layouts=stereo';
 
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
-module.exports = async function exportTimeline(timeline, out, preset) {
+module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
   const on = test => timeline.clips.filter(test).sort((a, b) => a.start - b.start);
   if (on(c => c.track === 'V2').length) throw new Error('V2 overlays cannot be exported yet. Move those clips to V1.');
   const video = on(c => c.track === 'V1');
@@ -38,7 +39,18 @@ module.exports = async function exportTimeline(timeline, out, preset) {
   graph.push(music.length
     ? `[main]${music.join('')}amix=inputs=${music.length + 1}:duration=first:normalize=0,alimiter[a]`
     : '[main]anull[a]');
-  await run('ffmpeg', ['-y', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
-    '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
+  // Render to a temp file so a failed or cancelled export never damages an existing video.
+  const part = `${out}.${Date.now()}.part.mp4`;
+  const onData = text => {
+    const us = Number([...text.matchAll(/out_time_us=(\d+)/g)].at(-1)?.[1]);
+    if (us && onProgress) onProgress(Math.min(99, Math.round(us / 1e4 / cursor)));
+  };
+  try {
+    await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
+      '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData });
+    await fs.rename(part, out);
+  } finally {
+    await fs.rm(part, { force: true, recursive: true, maxRetries: 5 }).catch(() => {});
+  }
   return out;
 };

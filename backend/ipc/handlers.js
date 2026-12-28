@@ -1,30 +1,56 @@
-const { ipcMain, dialog } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
+const fs = require('fs/promises');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const run = require('../utils/run');
 const probe = require('../media/probe');
 const silences = require('../analysis/silence');
 const keepRanges = require('../editing/ranges');
+const scenes = require('../analysis/scenes');
 const exportTimeline = require('../export/exporter');
 const store = require('../projects/project-store');
 const { plan } = require('../ai/planner');
 
 const json = [{ name: 'BridgeForge project', extensions: ['bfproj'] }];
+const types = [{ name: 'Media', extensions: ['mp4', 'mov', 'mkv', 'wav', 'mp3', 'jpg', 'jpeg', 'png'] }];
 const media = async p => ({ path: p, name: path.basename(p), url: pathToFileURL(p).href, ...(await probe(p)) });
-const load = async paths => (await Promise.allSettled(paths.map(media))).filter(r => r.status === 'fulfilled').map(r => r.value);
+// Files that cannot be read stay in the list as "missing", so saving does not forget them.
+const load = async paths => (await Promise.allSettled(paths.map(media))).map((r, i) =>
+  r.status === 'fulfilled' ? r.value : { path: paths[i], name: path.basename(paths[i]), missing: true });
+const autosavePath = file => file.replace(/(\.bfproj)?$/, '.autosave.bfproj');
+const modified = async file => (await fs.stat(file).catch(() => null))?.mtimeMs || 0;
+let exporting = null;
 
 const handlers = {
+  // Returns '' when FFmpeg is ready, otherwise the message to show.
+  check: async () => {
+    try {
+      for (const bin of ['ffmpeg', 'ffprobe']) await run(bin, ['-version']);
+      return '';
+    } catch (e) { return e.message; }
+  },
   import: async () => {
-    const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Media', extensions: ['mp4', 'mov', 'mkv', 'wav', 'mp3', 'jpg', 'jpeg', 'png'] }] });
-    return load(r.filePaths);
+    const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: types });
+    const all = await load(r.filePaths);
+    return { media: all.filter(m => !m.missing), failed: all.filter(m => m.missing).map(m => m.name) };
+  },
+  relink: async () => {
+    const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: types });
+    return r.canceled ? null : media(r.filePaths[0]);
   },
   open: async () => {
     const r = await dialog.showOpenDialog({ filters: json });
     if (r.canceled) return null;
-    const p = await store.read(r.filePaths[0]);
-    const paths = p.media || (p.clips || []).map(c => c.path);
-    const found = await load(paths);
-    return { file: r.filePaths[0], media: found, timeline: p.timeline, missing: paths.length - found.length };
+    const file = r.filePaths[0];
+    let source = file;
+    if (await modified(autosavePath(file)) > await modified(file)) {
+      const { response } = await dialog.showMessageBox({ type: 'question', message: 'A newer autosave exists for this project.',
+        buttons: ['Recover autosave', 'Open saved version'], defaultId: 0, cancelId: 1 });
+      if (response === 0) source = autosavePath(file);
+    }
+    const p = await store.read(source);
+    const found = await load(p.media || (p.clips || []).map(c => c.path));
+    return { file, media: found, timeline: p.timeline, recovered: source !== file };
   },
   save: async ({ file, data }) => {
     const target = file || (await dialog.showSaveDialog({ filters: json })).filePath;
@@ -33,20 +59,24 @@ const handlers = {
     return target;
   },
   // Writes beside the project so the saved file is only changed by Save.
-  autosave: ({ file, data }) => store.write(file.replace(/(\.bfproj)?$/, '.autosave.bfproj'), data),
+  autosave: ({ file, data }) => store.write(autosavePath(file), data),
   ask: async ({ request, file, duration }) => {
     const result = plan(request, { silences: await silences(file) });
     if (result.edit.silences) result.keep = keepRanges(duration, result.edit);
     return result;
   },
-  export: async ({ timeline, preset }) => {
+  scenes: ({ file }) => scenes(file),
+  export: async ({ timeline, preset }, sender) => {
     const r = await dialog.showSaveDialog({ defaultPath: 'export.mp4', filters: [{ name: 'MP4', extensions: ['mp4'] }] });
     if (r.canceled) return null;
     if (timeline.clips.some(c => path.resolve(c.path) === path.resolve(r.filePath))) throw new Error('Pick a different name from the source files.');
-    return exportTimeline(timeline, r.filePath, preset);
-  }
+    exporting = new AbortController();
+    return exportTimeline(timeline, r.filePath, preset, { signal: exporting.signal, onProgress: p => sender.send('progress', p) });
+  },
+  cancel: () => exporting?.abort()
 };
 
 module.exports = () => {
-  for (const [name, fn] of Object.entries(handlers)) ipcMain.handle(name, (_e, data) => fn(data));
+  for (const [name, fn] of Object.entries(handlers)) ipcMain.handle(name, (e, data) => fn(data, e.sender));
+  app.on('will-quit', () => exporting?.abort());
 };
