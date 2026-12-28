@@ -108,28 +108,72 @@ function drawTimeline() {
   moveHead();
 }
 
+// The clip on the highest track at a time. The small allowance covers rounding where two clips touch.
+function topAt(time, prefer) {
+  const here = tl().clips.filter(c => time >= c.start - 1e-6 && time < c.start + T.len(c) - 1e-6);
+  return here.find(c => c.id === prefer) || ['V2', 'V1', 'A1', 'A2'].map(t => here.find(c => c.track === t)).find(Boolean);
+}
+const urlOf = c => media.find(m => m.path === c.path)?.url;
+
 // The monitor shows one clip at the playhead, not a composite of all tracks.
-function seek(time) {
+function seek(time, c) {
   playhead = Math.max(0, time);
   moveHead();
-  const here = tl().clips.filter(c => playhead >= c.start && playhead < c.start + T.len(c));
-  const c = here.find(c => c.id === selected) || ['V2', 'V1', 'A1', 'A2'].map(t => here.find(c => c.track === t)).find(Boolean);
+  c ||= topAt(playhead, selected);
   playing = c?.id;
   const video = $('video');
   if (!c) return video.pause();
-  const url = media.find(m => m.path === c.path)?.url;
-  if (!url) return say('Media file is missing: ' + c.path);
+  const url = urlOf(c);
+  if (!url) { video.pause(); return say('Media file is missing: ' + c.path); }
   if (video.dataset.url !== url) { video.removeAttribute('poster'); video.src = url; video.dataset.url = url; }
   video.currentTime = c.in + playhead - c.start;
 }
 
-$('video').ontimeupdate = () => {
-  const c = tl().clips.find(c => c.id === playing), video = $('video');
-  if (!c || video.paused) return;
-  playhead = c.start + video.currentTime - c.in;
-  if (video.currentTime >= c.out) video.pause();
-  moveHead();
-};
+// The video element plays one clip. Other audio clips get their own player, kept in step with the playhead.
+const sounds = new Map();
+function syncSound() {
+  const video = $('video');
+  const live = video.paused ? [] : tl().clips.filter(c => c.track[0] === 'A' && c.id !== playing && urlOf(c) &&
+    playhead >= c.start && playhead < c.start + T.len(c));
+  for (const [id, sound] of sounds) if (!live.some(c => c.id === id)) { sound.pause(); sounds.delete(id); }
+  for (const c of live) {
+    if (!sounds.has(c.id)) sounds.set(c.id, new Audio(urlOf(c)));
+    const sound = sounds.get(c.id), want = c.in + playhead - c.start;
+    sound.playbackRate = video.playbackRate;
+    if (Math.abs(sound.currentTime - want) > 0.3) sound.currentTime = want;
+    if (sound.paused) sound.play().catch(() => {});
+  }
+}
+
+// Runs every frame during playback: follow the video, move on to the next clip and skip gaps.
+let frame = null;
+function tick() {
+  const video = $('video'), c = tl().clips.find(c => c.id === playing);
+  if (video.paused && !video.ended) return syncSound();
+  if (!c) return video.pause();
+  const stopAt = c.start + T.len(c);
+  let now = c.start + video.currentTime - c.in;
+  if (video.ended || now >= stopAt - 1e-3) now = stopAt;
+  let next = topAt(now);
+  if (!next) {
+    const later = tl().clips.map(o => o.start).filter(s => s >= now - 1e-6);
+    if (later.length) next = topAt(now = Math.min(...later));
+  }
+  playhead = now;
+  if (!next) { video.pause(); moveHead(); return syncSound(); }
+  if (next.id === c.id) moveHead();
+  else {
+    const rate = video.playbackRate;
+    seek(now, next);
+    if (!urlOf(next)) return syncSound();
+    video.playbackRate = rate;
+    video.play().catch(() => {});
+  }
+  syncSound();
+  frame = requestAnimationFrame(tick);
+}
+$('video').onplay = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); };
+$('video').onpause = syncSound;
 
 // Shuttle: L plays forward (press again for 2x, 4x), J steps backwards, K stops.
 let rewind = null, rewindSpeed = 0;

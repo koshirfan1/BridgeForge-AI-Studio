@@ -32,7 +32,7 @@ $('export').onclick = () => job('Exporting', async () => {
   $('cancel').hidden = false;
   $('cancel').disabled = false;
   try {
-    const out = await forge.export({ timeline: tl(), preset: $('preset').value });
+    const out = await forge.export({ timeline: tl(), media: data().media, preset: $('preset').value });
     return out && 'Exported to ' + out;
   } finally { $('cancel').hidden = true; }
 });

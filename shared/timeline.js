@@ -39,7 +39,8 @@
     const near = (x, y) => Math.abs(x - y) < 1e-3;
     const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
       near(a.start + len(a), b.start) && near(a.out, b.in) &&
-      !!a.fx.cinematic === !!b.fx.cinematic && !!a.fx.loudness === !!b.fx.loudness;
+      look(a.fx) === look(b.fx);
+    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1]);
     const right = t.clips.find(o => joins(c, o));
     const other = right || t.clips.find(o => joins(o, c));
     if (!other) return t;

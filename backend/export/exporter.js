@@ -6,6 +6,14 @@ const T = require('../../shared/timeline');
 const GRADE = ',eq=contrast=1.08:saturation=1.1,colorbalance=rs=-0.04:bs=0.05:rh=0.05:bh=-0.04,vignette=PI/5';
 const STEREO = 'aresample=48000,aformat=channel_layouts=stereo';
 
+// Values come from the project file, so only clamped numbers reach the filter graph.
+const num = (v, min, max, fallback) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+const adjust = fx => {
+  const b = num(fx.brightness, -0.3, 0.3, 0), c = num(fx.contrast, 0.5, 1.5, 1), s = num(fx.saturation, 0, 2, 1);
+  return b === 0 && c === 1 && s === 1 ? '' : `,eq=brightness=${b}:contrast=${c}:saturation=${s}`;
+};
+const volume = fx => (num(fx.volume, 0, 2, 1) === 1 ? '' : `,volume=${num(fx.volume, 0, 2, 1)}`);
+
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
 module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
   const on = test => timeline.clips.filter(test).sort((a, b) => a.start - b.start);
@@ -15,7 +23,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : [1280, 720, 27];
   const inputs = [], graph = [], parts = [];
   let n = 0, cursor = 0;
-  const input = c => { inputs.push('-ss', String(c.in), '-t', String(T.len(c)), '-i', c.path); return n++; };
+  const input = (c, image) => { inputs.push(...(image ? ['-loop', '1'] : []), '-ss', String(c.in), '-t', String(T.len(c)), '-i', c.path); return n++; };
   const silent = d => `anullsrc=r=48000:cl=stereo,atrim=0:${d}`;
   for (const c of video) {
     const gap = c.start - cursor, d = T.len(c), k = parts.length;
@@ -23,17 +31,18 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
       graph.push(`color=c=black:s=${w}x${h}:r=30:d=${gap},format=yuv420p,setsar=1[gv${k}]`, `${silent(gap)}[ga${k}]`);
       parts.push(`[gv${k}][ga${k}]`);
     }
-    const i = input(c), j = parts.length;
-    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${c.fx.cinematic ? GRADE : ''}[v${j}]`);
-    graph.push((await probe(c.path)).hasAudio
-      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}[a${j}]`
+    const info = await probe(c.path);
+    const i = input(c, info.image), j = parts.length;
+    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
+    graph.push(info.hasAudio
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c.fx)}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
   }
   graph.push(`${parts.join('')}concat=n=${parts.length}:v=1:a=1[v][main]`);
   const music = on(c => c.track[0] === 'A').map((c, k) => {
-    graph.push(`[${input(c)}:a]${STEREO},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
+    graph.push(`[${input(c)}:a]${STEREO},adelay=${Math.round(c.start * 1000)}:all=1${volume(c.fx)}[m${k}]`);
     return `[m${k}]`;
   });
   graph.push(music.length

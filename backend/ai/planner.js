@@ -1,11 +1,13 @@
 // Turns a request into an edit plan. Offline rules for now; a Claude or MCP
 // planner can replace plan() as long as it returns the same { notes, edit }.
-function plan(request, { silences }) {
+// `in` and `out` are the part of the source that the selected clip uses.
+function plan(request, { silences, in: from = 0, out: to = Infinity }) {
   const text = request.toLowerCase();
   const all = /viral|youtube|improve|better/.test(text);
   const notes = [], edit = {};
-  if ((all || /silen|pause|tight/.test(text)) && silences.length) {
-    const secs = silences.reduce((n, [a, b]) => n + Math.max(0, b - a - 0.3), 0);
+  // Only silence inside the clip counts, minus the 0.15 s kept at each side.
+  const secs = silences.reduce((n, [a, b]) => n + Math.max(0, Math.min(b - 0.15, to) - Math.max(a + 0.15, from)), 0);
+  if ((all || /silen|pause|tight/.test(text)) && secs > 0) {
     edit.silences = silences;
     notes.push(`Remove about ${secs.toFixed(1)} s of silence`);
   }

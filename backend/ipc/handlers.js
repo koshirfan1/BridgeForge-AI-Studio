@@ -3,6 +3,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const run = require('../utils/run');
+const sameFile = require('../utils/same-file');
 const probe = require('../media/probe');
 const silences = require('../analysis/silence');
 const keepRanges = require('../editing/ranges');
@@ -60,16 +61,17 @@ const handlers = {
   },
   // Writes beside the project so the saved file is only changed by Save.
   autosave: ({ file, data }) => store.write(autosavePath(file), data),
-  ask: async ({ request, file, duration }) => {
-    const result = plan(request, { silences: await silences(file) });
+  ask: async ({ request, file, duration, in: from, out: to }) => {
+    const result = plan(request, { silences: await silences(file), in: from, out: to });
     if (result.edit.silences) result.keep = keepRanges(duration, result.edit);
     return result;
   },
   scenes: ({ file }) => scenes(file),
-  export: async ({ timeline, preset }, sender) => {
+  export: async ({ timeline, media: imported = [], preset }, sender) => {
     const r = await dialog.showSaveDialog({ defaultPath: 'export.mp4', filters: [{ name: 'MP4', extensions: ['mp4'] }] });
     if (r.canceled) return null;
-    if (timeline.clips.some(c => path.resolve(c.path) === path.resolve(r.filePath))) throw new Error('Pick a different name from the source files.');
+    const sources = [...imported, ...timeline.clips.map(c => c.path)];
+    if (sources.some(p => sameFile(p, r.filePath))) throw new Error('Pick a different name from the source files.');
     exporting = new AbortController();
     return exportTimeline(timeline, r.filePath, preset, { signal: exporting.signal, onProgress: p => sender.send('progress', p) });
   },

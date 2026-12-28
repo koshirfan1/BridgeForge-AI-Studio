@@ -29,6 +29,10 @@
     <h2>Effects</h2>
     <label><input type="checkbox" id="cinematic"> Cinematic colour</label><br>
     <label><input type="checkbox" id="loudness"> Level audio</label>
+    <label>Brightness <input type="range" id="brightness" min="-0.3" max="0.3" step="0.02"></label>
+    <label>Contrast <input type="range" id="contrast" min="0.5" max="1.5" step="0.05"></label>
+    <label>Saturation <input type="range" id="saturation" min="0" max="2" step="0.05"></label>
+    <label>Volume <input type="range" id="volume" min="0" max="2" step="0.05"></label>
     <h2>AI assistant</h2>
     <input id="request" aria-label="Edit request" placeholder="Remove boring parts"> <button id="ask">Ask</button>
     <ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button>

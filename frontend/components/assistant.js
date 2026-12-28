@@ -6,7 +6,7 @@ $('ask').onclick = () => {
   job('Analyzing', async () => {
     proposal = null;
     $('apply').hidden = true;
-    const result = await forge.ask({ request: $('request').value, file: c.path, duration: c.duration });
+    const result = await forge.ask({ request: $('request').value, file: c.path, duration: c.duration, in: c.in, out: c.out });
     proposal = { ...result, id: c.id };
     showNotes(result.notes.length ? result.notes : ['No matching edit. Try “remove silence”, “cinematic” or “fix audio”.']);
     $('apply').hidden = !(result.keep || result.edit.cinematic || result.edit.loudness);

@@ -1,4 +1,6 @@
 const EFFECTS = ['cinematic', 'loudness'];
+// Slider name and its neutral value.
+const SLIDERS = { brightness: 0, contrast: 1, saturation: 1, volume: 1 };
 
 function inspect() {
   const c = clip();
@@ -16,14 +18,25 @@ function inspect() {
     $(key).disabled = c?.track !== 'V1';
     $(key).checked = !!c?.fx[key];
   }
+  for (const [key, neutral] of Object.entries(SLIDERS)) {
+    // Colour belongs to V1; volume also works on the audio tracks.
+    $(key).disabled = !(c?.track === 'V1' || (key === 'volume' && c?.track[0] === 'A'));
+    $(key).value = c?.fx[key] ?? neutral;
+  }
 }
 
 $('markerName').onchange = () => apply(T.editMarker(tl(), marker, { name: $('markerName').value }));
 $('markerColor').onchange = () => apply(T.editMarker(tl(), marker, { color: $('markerColor').value }));
 $('markerDelete').onclick = () => apply(T.removeMarker(tl(), marker));
 
-for (const key of EFFECTS) {
+for (const key of Object.keys(SLIDERS)) {
   $(key).onchange = () => {
+    const c = clip();
+    if (c) apply(T.change(tl(), c.id, { fx: { ...c.fx, [key]: Number($(key).value) } }));
+  };
+}
+
+for (const key of EFFECTS) { = () => {
     const c = clip();
     if (c) apply(T.change(tl(), c.id, { fx: { ...c.fx, [key]: $(key).checked } }));
   };

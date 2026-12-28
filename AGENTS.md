@@ -35,6 +35,10 @@ Every code folder has a README.md with what is done and what is left.
 15. Added `tests/export.test.js` (real FFmpeg), `CHANGELOG.md`, new `docs/ROADMAP.md` for the 10-phase plan, updated README and architecture. Backend tests passed on a copy outside this PC; not yet run here.
 16. Added `bridge-plugin/` (plugin for the existing Claude Bridge, so no `backend/mcp` server is needed) with `tests/plugin.test.js`. Tested outside this PC; not yet installed.
 
+17. Fixed: export can no longer overwrite a source or imported file by a case-only name difference; the silence estimate counts only the selected clip; preview now moves to the next clip, skips gaps and plays A1/A2 audio. Added `tests/safety.test.js`. Not yet run.
+
+18. Added per-clip colour sliders and volume, and fixed still-image duration (`tests/adjust.test.js`). 19 tests pass on this PC; app launches; UI not checked by hand. Image preview still missing.
+
 ## Next, in order
 1. Run the app and fix errors.
 2. Captions. 3. Claude planner and MCP server.
