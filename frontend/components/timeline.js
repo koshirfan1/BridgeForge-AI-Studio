@@ -255,6 +255,10 @@ const actions = {
   trimStart: () => apply(T.trimStart(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   trimEnd: () => apply(T.trimEnd(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   remove: () => clip() && apply(T.remove(tl(), selected)),
+  slipBack: () => apply(T.slip(tl(), selected, -1 / 30)) || say('No more source before this clip.'),
+  slipForward: () => apply(T.slip(tl(), selected, 1 / 30)) || say('No more source after this clip.'),
+  rollBack: () => apply(T.roll(tl(), selected, -1 / 30)) || say('Roll needs a clip touching the end of the selected one.'),
+  rollForward: () => apply(T.roll(tl(), selected, 1 / 30)) || say('Roll needs a clip touching the end of the selected one.'),
   mark: () => apply(T.mark(tl(), playhead)),
   scenes: () => {
     const c = clip();
@@ -277,7 +281,7 @@ document.onkeydown = e => {
   const key = e.key.toLowerCase();
   const name = e.ctrlKey ? { z: 'undo', y: 'redo', j: 'merge', k: 'split', c: 'copy', v: 'paste', d: 'duplicate' }[key]
     : e.shiftKey && key === 'delete' ? 'rippleRemove'
-    : { v: 'select', c: 'razor', s: 'snap', m: 'mark', delete: 'remove' }[key];
+    : { v: 'select', c: 'razor', s: 'snap', m: 'mark', delete: 'remove', ',': 'slipBack', '.': 'slipForward', '[': 'rollBack', ']': 'rollForward' }[key];
   const run = name ? actions[name] : !e.ctrlKey && keys[key];
   if (run) { e.preventDefault(); run(); }
 };

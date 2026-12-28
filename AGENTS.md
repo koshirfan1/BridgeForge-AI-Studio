@@ -43,6 +43,8 @@ Every code folder has a README.md with what is done and what is left.
 
 20. Fixed a syntax error in `inspector.js` (introduced with change 18) that broke the UI. Added volume keyframes and a UI syntax test. 23 tests pass; UI not checked by hand.
 
+21. Added slip (`,` `.`) and roll (`[` `]`), and `tests/ui.test.js`, which runs the UI scripts against a fake page. 24 tests pass; not checked by hand. Phase 1 still needs: linked audio, multi-select, ripple/slide trim, zoom/position keyframes.
+
 ## Next, in order
 1. Run the app and fix errors.
 2. Captions. 3. Claude planner and MCP server.

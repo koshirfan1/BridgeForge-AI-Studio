@@ -134,6 +134,21 @@
     const keys = [...(c.fx.volumeKeys || []).filter(k => Math.abs(k[0] - s) > 0.05), [s, value]].sort((a, b) => a[0] - b[0]);
     return keys.length > 20 ? t : change(t, id, { fx: { ...c.fx, volumeKeys: keys } });
   }
+  // Slip: show a different part of the source without moving the clip.
+  function slip(t, id, by) {
+    const c = t.clips.find(o => o.id === id);
+    return c ? change(t, id, { in: +(c.in + by).toFixed(6), out: +(c.out + by).toFixed(6) }) : t;
+  }
+  // Roll: move the cut between this clip and the one touching its end.
+  function roll(t, id, by) {
+    const a = t.clips.find(o => o.id === id);
+    const b = a && t.clips.find(o => o !== a && o.track === a.track && Math.abs(o.start - a.start - len(a)) < 1e-3);
+    if (!b) return t;
+    const left = { ...a, out: a.out + by }, right = { ...b, start: b.start + by, in: b.in + by };
+    if (left.out > a.duration + 1e-6 || right.in < -1e-6 || len(left) < MIN || len(right) < MIN) return t;
+    right.in = Math.max(0, right.in);
+    return { ...t, clips: t.clips.map(o => o === a ? left : o === b ? right : o) };
+  }
   // Seconds as HH:MM:SS:FF.
   function timecode(seconds, fps = 30) {
     const frames = Math.round(seconds * fps), s = Math.floor(frames / fps);
@@ -143,6 +158,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);
