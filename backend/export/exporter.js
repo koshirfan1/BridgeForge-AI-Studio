@@ -1,10 +1,14 @@
 const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
 const run = require('../utils/run');
 const probe = require('../media/probe');
 const T = require('../../shared/timeline');
 
 const GRADE = ',eq=contrast=1.08:saturation=1.1,colorbalance=rs=-0.04:bs=0.05:rh=0.05:bh=-0.04,vignette=PI/5';
 const STEREO = 'aresample=48000,aformat=channel_layouts=stereo';
+const stamp = s => new Date(Math.round(s * 1000)).toISOString().slice(11, 23).replace('.', ',');
+const srt = lines => lines.map(([a, b, text], i) => `${i + 1}\n${stamp(a)} --> ${stamp(b)}\n${text.replace(/\s+/g, ' ')}\n`).join('\n');
 
 // Values come from the project file, so only clamped numbers reach the filter graph.
 const num = (v, min, max, fallback) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
@@ -12,6 +16,9 @@ const adjust = fx => {
   const b = num(fx.brightness, -0.3, 0.3, 0), c = num(fx.contrast, 0.5, 1.5, 1), s = num(fx.saturation, 0, 2, 1);
   return b === 0 && c === 1 && s === 1 ? '' : `,eq=brightness=${b}:contrast=${c}:saturation=${s}`;
 };
+// Noise and voice cleanup, used for every track that has sound.
+const clean = fx => (fx.denoise ? ',highpass=f=80,afftdn=nr=20:nf=-30:tn=1' : '')
+  + (fx.voice ? ',equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=-18dB:ratio=3' : '');
 const volume = c => {
   const level = v => num(v, 0, 2, 1);
   // Key times are relative to the start of the trimmed input.
@@ -52,7 +59,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     const i = input(c, info.image), j = parts.length;
     graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
-      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
@@ -72,13 +79,17 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
       `${top}[o${k}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
     top = `[t${k}]`;
     if (info.hasAudio && !c.fx.muted) {
-      graph.push(`[${i}:a]${STEREO}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
+      graph.push(`[${i}:a]${STEREO}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
       overlaySound.push(`[s${k}]`);
     }
   }
-  graph.push(`${top}format=yuv420p[v]`);
+  // FFmpeg runs inside a temp folder, so the subtitle filter needs no path escaping.
+  const lines = T.captions(timeline);
+  const cwd = lines.length ? await fs.mkdtemp(path.join(os.tmpdir(), 'bf-cap-')) : undefined;
+  if (cwd) await fs.writeFile(path.join(cwd, 'captions.srt'), srt(lines));
+  graph.push(`${top}${cwd ? 'subtitles=captions.srt,' : ''}format=yuv420p[v]`);
   const music = on(c => c.track[0] === 'A').map((c, k) => {
-    graph.push(`[${input(c)}:a]${STEREO}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
+    graph.push(`[${input(c)}:a]${STEREO}${clean(c.fx)}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
     return `[m${k}]`;
   });
   music.push(...overlaySound);
@@ -93,10 +104,11 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   };
   try {
     await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
-      '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData });
+      '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData, cwd });
     await fs.rename(part, out);
   } finally {
     await fs.rm(part, { force: true, recursive: true, maxRetries: 5 }).catch(() => {});
+    if (cwd) await fs.rm(cwd, { force: true, recursive: true, maxRetries: 5 }).catch(() => {});
   }
   return out;
 };

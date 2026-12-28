@@ -2,6 +2,8 @@
 
 ## Unreleased (2026-12-28)
 
+- New: auto captions (faster-whisper, local), editable, follow cuts, burned into the export.
+
 - New: media bins (type a bin name under a file, filter by bin), saved in the project.
 
 - New: thumbnails in the media list and a media search box.

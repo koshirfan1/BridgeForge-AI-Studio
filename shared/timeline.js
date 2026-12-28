@@ -124,7 +124,9 @@
   const local = p => typeof p === 'string' && /^([a-zA-Z]:[\\/]|\/(?!\/))/.test(p) && /\.(mp4|mov|mkv|wav|mp3|jpe?g|png)$/i.test(p);
   function check(t) {
     const ok = c => c && local(c.path) && /^[VA][1-9]\d?$/.test(c.track) && [c.start, c.in, c.out].every(Number.isFinite) && c.start >= 0 && c.in >= 0 && c.out > c.in;
-    if (!Array.isArray(t?.clips) || !t.clips.every(ok) || !(t.markers || []).every(Number.isFinite)) throw new Error('This project has invalid clip data, so it was not loaded.');
+    const line = l => Array.isArray(l) && Number.isFinite(l[0]) && Number.isFinite(l[1]) && typeof l[2] === 'string';
+    const said = Object.values(t?.transcripts || {}).every(lines => Array.isArray(lines) && lines.every(line));
+    if (!said || !Array.isArray(t?.clips) || !t.clips.every(ok) || !(t.markers || []).every(Number.isFinite)) throw new Error('This project has invalid clip data, so it was not loaded.');
     return t;
   }
   // Keep the same source ranges in a clip and in its linked audio, so they stay in sync.
@@ -161,8 +163,20 @@
     const next = times.filter(s => s > c.in && s < c.out).reduce((n, s) => mark(n, c.start + s - c.in), t);
     return next.markers.length === t.markers.length ? t : next;
   };
+  // Transcripts are kept per file in source time, so captions follow every cut and move.
+  const setTranscript = (t, path, lines) => ({ ...t, transcripts: { ...t.transcripts, [path]: lines } });
+  const editCaption = (t, path, i, text) => {
+    const lines = t.transcripts?.[path];
+    if (!lines?.[i] || lines[i][2] === text) return t;
+    return setTranscript(t, path, lines.map((l, n) => (n === i ? [l[0], l[1], text] : l)));
+  };
+  // [start, end, text] in timeline time, for every clip that can be heard.
+  const captions = t => t.clips.filter(c => !c.fx.muted && t.transcripts?.[c.path]).flatMap(c => t.transcripts[c.path]
+    .filter(([a, b, text]) => text && b > c.in && a < c.out)
+    .map(([a, b, text]) => [c.start + Math.max(a, c.in) - c.in, c.start + Math.min(b, c.out) - c.in, text]))
+    .sort((x, y) => x[0] - y[0]);
   // Point every clip that uses a missing file at its replacement.
-  const relink = (t, path, m) => ({ ...t, clips: t.clips.map(c => c.path === path
+  const relink = (t, path, m) => ({ ...t, ...(t.transcripts?.[path] && { transcripts: { ...t.transcripts, [m.path]: t.transcripts[path] } }), clips: t.clips.map(c => c.path === path
     ? { ...c, path: m.path, name: m.name, duration: m.duration, out: Math.min(c.out, m.duration) } : c) });
   // Volume keyframes are stored in source time, so split and trim keep them in place.
   function volumeAt(c, at) {
@@ -245,6 +259,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { local, check, create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
+  const api = { captions, setTranscript, editCaption, local, check, create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

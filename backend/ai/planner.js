@@ -14,6 +14,9 @@ function plan(request, { silences, in: from = 0, out: to = Infinity }) {
   }
   if (all || /cinematic|colou?r|film/.test(text)) { edit.cinematic = true; notes.push('Apply a cinematic colour grade'); }
   if (all || /audio|sound|voice|loud/.test(text)) { edit.loudness = true; notes.push('Level the audio to -14 LUFS'); }
+  // Cleanup can hurt music, so only an explicit request turns it on.
+  if (/noise|hiss|clean/.test(text)) { edit.denoise = true; notes.push('Reduce background noise'); }
+  if (/voice|speech|clean|professional/.test(text)) { edit.voice = true; notes.push('Enhance the voice'); }
   return { notes, edit };
 }
 module.exports = { plan };

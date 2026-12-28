@@ -54,6 +54,8 @@ Every code folder has a README.md with what is done and what is left.
 
 26. Media bins with a filter, saved as `bins` in the project (media path -> name). 31 tests pass; not checked by hand. Still missing in media management: tags, collections.
 
+27. Auto captions (`backend/captions`, `transcripts` in the timeline). faster-whisper 1.2.1 is installed on this PC. 33 tests pass; transcription from the app and the UI are not yet checked by hand.
+
 ## Next, in order
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).

@@ -9,6 +9,7 @@ const thumbnail = require('../media/thumbnail');
 const silences = require('../analysis/silence');
 const keepRanges = require('../editing/ranges');
 const scenes = require('../analysis/scenes');
+const transcribe = require('../captions');
 const exportTimeline = require('../export/exporter');
 const store = require('../projects/project-store');
 const { plan } = require('../ai/planner');
@@ -80,6 +81,7 @@ const handlers = {
     if (result.edit.silences) result.keep = keepRanges(duration, result.edit);
     return result;
   },
+  transcribe: ({ file }) => transcribe(file),
   scenes: ({ file }) => scenes(file),
   export: async ({ timeline, media: imported = [], preset }, sender) => {
     const r = await dialog.showSaveDialog({ defaultPath: 'export.mp4', filters: [{ name: 'MP4', extensions: ['mp4'] }] });

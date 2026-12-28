@@ -27,6 +27,13 @@ function inspect() {
   $('addKey').disabled = !c;
   $('clearKeys').disabled = !keys;
   $('keyInfo').textContent = keys ? `${keys} volume keyframe(s). They replace the Volume slider.` : '';
+  const lines = tl().transcripts?.[c?.path] || [];
+  $('captionList').replaceChildren(...lines.flatMap(([a, b, text], i) => {
+    if (b <= c.in || a >= c.out) return [];
+    const box = Object.assign(el('input', 'captionLine'), { value: text, dir: 'auto' });
+    box.onchange = () => { apply(T.editCaption(tl(), c.path, i, box.value.trim())); seek(playhead); };
+    return [box];
+  }));
 }
 
 $('markerName').onchange = () => apply(T.editMarker(tl(), marker, { name: $('markerName').value }));

@@ -20,7 +20,7 @@
     <datalist id="binNames"></datalist>
     <div id="list"></div>
 </aside>
-<main><video id="video" controls></video><p id="hint">Import media, then click a file to put it on the timeline.</p></main>
+<main><video id="video" controls></video><p id="caption" dir="auto"></p><p id="hint">Import media, then click a file to put it on the timeline.</p></main>
 <aside>
     <h2>Inspector</h2>
     <p id="info"></p>
@@ -39,6 +39,7 @@
     <label>Volume <input type="range" id="volume" min="0" max="2" step="0.05"></label>
     <button id="addKey">Add volume keyframe</button> <button id="clearKeys">Clear keyframes</button>
     <p id="keyInfo"></p>
+    <div id="captionList"></div>
     <h2>AI assistant</h2>
     <input id="request" aria-label="Edit request" placeholder="Remove boring parts"> <button id="ask">Ask</button>
     <ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button>
@@ -49,7 +50,7 @@
         <button id="undo">Undo</button><button id="redo">Redo</button><i></i>
         <button id="split">Split (Ctrl+K)</button><button id="merge">Merge (Ctrl+J)</button><button id="trimStart">Trim start to playhead</button><button id="trimEnd">Trim end to playhead</button><i></i>
         <button id="copy">Copy (Ctrl+C)</button><button id="paste">Paste (Ctrl+V)</button><button id="duplicate">Duplicate (Ctrl+D)</button><button id="remove">Delete</button><button id="rippleRemove">Ripple delete (Shift+Del)</button><i></i>
-        <button id="mark">Add marker (M)</button><button id="scenes">Detect scenes</button>
+        <button id="mark">Add marker (M)</button><button id="scenes">Detect scenes</button><button id="captions">Captions</button>
         <span id="time"></span>
         <label>Zoom <input type="range" id="zoom" min="4" max="80" value="20"></label>
     </div>

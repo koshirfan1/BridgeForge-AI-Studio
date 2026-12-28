@@ -53,6 +53,7 @@ function startTrim(e, c, box, edge) {
 const timeAt = e => Math.max(0, (e.clientX - $('tracks').getBoundingClientRect().left) / scale);
 const moveHead = () => {
   head.style.left = playhead * scale + 'px';
+  $('caption').textContent = T.captions(tl()).filter(([a, b]) => playhead >= a && playhead < b).map(l => l[2]).join(' ');
   $('time').textContent = T.timecode(playhead);
 };
 
@@ -244,6 +245,17 @@ function setTool(name) {
 }
 
 const actions = {
+  captions: () => {
+    const c = clip();
+    if (!c) return say('Select a clip on the timeline first.');
+    job('Transcribing (the first run downloads the model, this can take several minutes)', async () => {
+      const lines = await forge.transcribe({ file: c.path });
+      if (!lines.length) return 'No speech found in this file.';
+      apply(T.setTranscript(tl(), c.path, lines));
+      seek(playhead);
+      return 'Captions added. Edit the text on the right.';
+    });
+  },
   select: () => setTool('select'),
   razor: () => setTool('razor'),
   copy: () => {
