@@ -1,0 +1,13 @@
+{
+  "name": "bridgeforge-ai-studio",
+  "version": "0.1.0",
+  "private": true,
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
+  }
+}
