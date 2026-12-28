@@ -42,4 +42,14 @@ test('the UI starts and handles basic editing', () => {
   assert.equal(run('clip().fx.volumeKeys.length'), 1);
   ids.get('undo').onclick();
   assert.equal(run('clip().fx.volumeKeys'), undefined);
+
+  // Detached audio moves and deletes with its video.
+  run('media[0].hasAudio = true; extra.clear(); selected = tl().clips[0].id; render()');
+  ids.get('detach').onclick();
+  assert.equal(run('tl().clips.filter(c => c.link).length'), 2);
+  run('seek(2)');
+  ids.get('split').onclick();
+  assert.equal(run('tl().clips.filter(c => c.link).length'), 4);
+  ids.get('remove').onclick();
+  assert.equal(run('tl().clips.length'), 3);
 });

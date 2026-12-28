@@ -4,6 +4,9 @@ let tool = 'select';
 let snapping = true;
 let copied = null;
 let marker = null;
+// Ctrl+click adds clips to the selection; `selected` stays the main one.
+const extra = new Set();
+const picked = () => [selected, ...extra];
 
 // Add a copy of a clip and select it.
 function place(source, at) {
@@ -64,19 +67,25 @@ function drawTimeline() {
     lane.ondrop = e => {
       e.preventDefault();
       const [id, grab] = e.dataTransfer.getData('text').split(',').map(Number);
+      if (id !== selected && !extra.has(id)) extra.clear();
       selected = id;
-      if (!apply(T.move(tl(), id, snapStart(timeAt(e) - grab, id), track))) say('That spot is taken, or the track type does not match.');
+      if (!apply(T.moveGroup(tl(), picked(), id, snapStart(timeAt(e) - grab, id), track))) say('That spot is taken, or the track type does not match.');
     };
     for (const c of tl().clips.filter(c => c.track === track)) {
-      const box = el('div', c.id === selected ? 'clip on' : 'clip', c.name);
+      const box = el('div', c.id === selected || extra.has(c.id) ? 'clip on' : 'clip', c.name);
       box.style.left = c.start * scale + 'px';
       box.style.width = T.len(c) * scale + 'px';
       box.draggable = tool === 'select';
       box.ondragstart = e => e.dataTransfer.setData('text', `${c.id},${timeAt(e) - c.start}`);
       box.onclick = e => {
         e.stopPropagation();
+        if (e.ctrlKey && selected !== null && c.id !== selected) {
+          if (!extra.delete(c.id)) extra.add(c.id);
+          return render();
+        }
+        extra.clear();
         selected = c.id;
-        if (tool === 'razor' && !apply(T.split(tl(), c.id, timeAt(e)))) say('Too close to the edge of the clip to cut.');
+        if (tool === 'razor' && !apply(T.splitLinked(tl(), c.id, timeAt(e)))) say('Too close to the edge of the clip to cut.');
         seek(timeAt(e));
         render();
       };
@@ -250,11 +259,15 @@ const actions = {
   },
   snap: () => { snapping = !snapping; $('snap').classList.toggle('on', snapping); },
   rippleRemove: () => clip() && apply(T.rippleRemove(tl(), selected)),
-  split: () => apply(T.split(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
+  split: () => apply(T.splitLinked(tl(), selected, playhead)) || say('Put the playhead inside the selected clip.'),
   merge: () => apply(T.merge(tl(), selected)) || say('Select a clip that touches its other half (same file and effects).'),
   trimStart: () => apply(T.trimStart(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   trimEnd: () => apply(T.trimEnd(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
-  remove: () => clip() && apply(T.remove(tl(), selected)),
+  remove: () => clip() && apply(T.removeMany(tl(), picked())),
+  detach: () => {
+    const c = clip();
+    if (!c || !media.find(m => m.path === c.path)?.hasAudio || !apply(T.detach(tl(), c.id))) say('Select a video clip that still has its sound.');
+  },
   slipBack: () => apply(T.slip(tl(), selected, -1 / 30)) || say('No more source before this clip.'),
   slipForward: () => apply(T.slip(tl(), selected, 1 / 30)) || say('No more source after this clip.'),
   rollBack: () => apply(T.roll(tl(), selected, -1 / 30)) || say('Roll needs a clip touching the end of the selected one.'),

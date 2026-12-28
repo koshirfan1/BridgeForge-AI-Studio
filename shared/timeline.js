@@ -47,7 +47,7 @@
     const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
       near(a.start + len(a), b.start) && near(a.out, b.in) &&
       look(a.fx) === look(b.fx);
-    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null]);
+    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null, !!fx.muted]);
     const right = t.clips.find(o => joins(c, o));
     const other = right || t.clips.find(o => joins(o, c));
     if (!other) return t;
@@ -67,6 +67,7 @@
   // Put a copy of a clip at a time on its own track, or after the track if that spot is taken.
   function paste(t, clip, at) {
     const c = { ...clip, id: t.nextId, start: Math.max(0, at), fx: { ...clip.fx } };
+    delete c.link;
     if (clash(t, c)) c.start = end(t, c.track);
     return { ...t, nextId: t.nextId + 1, clips: [...t.clips, c] };
   }
@@ -119,6 +120,7 @@
     ? { ...c, path: m.path, name: m.name, duration: m.duration, out: Math.min(c.out, m.duration) } : c) });
   // Volume keyframes are stored in source time, so split and trim keep them in place.
   function volumeAt(c, at) {
+    if (c.fx.muted) return 0;
     const keys = c.fx.volumeKeys, s = c.in + at - c.start;
     if (!keys?.length) return c.fx.volume ?? 1;
     const i = keys.findIndex(k => k[0] > s);
@@ -149,6 +151,46 @@
     right.in = Math.max(0, right.in);
     return { ...t, clips: t.clips.map(o => o === a ? left : o === b ? right : o) };
   }
+  // The given clips plus everything linked to them.
+  function group(t, ids) {
+    const links = new Set(t.clips.filter(c => ids.includes(c.id) && c.link).map(c => c.link));
+    return t.clips.filter(c => ids.includes(c.id) || links.has(c.link));
+  }
+  const removeMany = (t, ids) => {
+    const gone = group(t, ids);
+    return gone.length ? { ...t, clips: t.clips.filter(c => !gone.includes(c)) } : t;
+  };
+  // Move a group by the distance the dragged clip moved. All of it fits, or nothing moves.
+  function moveGroup(t, ids, id, start, track) {
+    const all = group(t, [...ids, id]), lead = all.find(c => c.id === id);
+    if (!lead || (track && track[0] !== lead.track[0])) return t;
+    const by = Math.max(0, start) - lead.start;
+    const moved = all.map(c => ({ ...c, start: c.start + by, track: c === lead && track ? track : c.track }));
+    const next = { ...t, clips: [...t.clips.filter(c => !all.includes(c)), ...moved] };
+    return moved.some(c => c.start < -1e-6 || clash(next, c)) ? t : next;
+  }
+  // Put a video clip's sound on its own audio track and mute the original.
+  function detach(t, id) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c || c.track[0] !== 'V' || c.fx.muted) return t;
+    const copy = { ...c, id: t.nextId, link: c.id, fx: c.fx.volumeKeys ? { volumeKeys: c.fx.volumeKeys } : { volume: c.fx.volume ?? 1 } };
+    let base = t, track = tracks(t).find(n => n[0] === 'A' && !clash(t, { ...copy, track: n }));
+    if (!track) { base = addTrack(t, 'A'); track = base.tracks.at(-1); }
+    return { ...base, nextId: t.nextId + 1, clips: [...base.clips.map(o => o.id === id ? { ...o, link: c.id, fx: { ...o.fx, muted: true } } : o), { ...copy, track }] };
+  }
+  // Split a clip and its linked partners together; the right halves form their own link.
+  function splitLinked(t, id, at) {
+    let next = split(t, id, at);
+    if (next === t) return t;
+    const link = t.nextId, first = next.clips.at(-1);
+    if (!first.link) return next;
+    const right = [first.id];
+    for (const o of group(t, [id]).filter(o => o.id !== id)) {
+      const after = split(next, o.id, at);
+      if (after !== next) { right.push(after.clips.at(-1).id); next = after; }
+    }
+    return { ...next, clips: next.clips.map(c => right.includes(c.id) ? { ...c, link } : c) };
+  }
   // Seconds as HH:MM:SS:FF.
   function timecode(seconds, fps = 30) {
     const frames = Math.round(seconds * fps), s = Math.floor(frames / fps);
@@ -158,6 +200,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll };
+  const api = { create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

@@ -48,7 +48,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
     graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
-    graph.push(info.hasAudio
+    graph.push(info.hasAudio && !c.fx.muted
       ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
@@ -68,7 +68,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,fps=30${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
       `${top}[o${k}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
     top = `[t${k}]`;
-    if (info.hasAudio) {
+    if (info.hasAudio && !c.fx.muted) {
       graph.push(`[${i}:a]${STEREO}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
       overlaySound.push(`[s${k}]`);
     }
