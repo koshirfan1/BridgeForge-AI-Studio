@@ -27,6 +27,7 @@ Every code folder has a README.md with what is done and what is left.
 7. Added scene detection (`backend/analysis/scenes.js`, "Detect scenes" button adds timeline markers) with a test for marker placement. Not yet run.
 8. Added Lucide icons to all buttons (`frontend/scripts/icons.js`). Not yet run. Phase 0 still needs: `npm test`, manual check, `git init` and first commit.
 9. Phase 1.3 (part): Space play/stop, J/K/L shuttle, arrow keys step one frame, HH:MM:SS:FF timecode with a test. Merge moved from J to Ctrl+J. Not yet run.
+10. Phase 1.1 (part): Select (V) and Razor (C) tools, ripple delete (Shift+Delete) with a test. Not yet run.
 
 ## Next, in order
 1. Run the app and fix errors.
