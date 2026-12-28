@@ -1,0 +1,19 @@
+node_modules/
+dist/
+out/
+*.log
+.env
+.env.*
+.koshagent/
+Thumbs.db
+desktop.ini
+
+# user projects and rendered media
+projects/
+exports/
+*.bfproj
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
