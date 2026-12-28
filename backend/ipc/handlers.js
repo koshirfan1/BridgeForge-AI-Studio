@@ -5,6 +5,7 @@ const { pathToFileURL } = require('url');
 const run = require('../utils/run');
 const sameFile = require('../utils/same-file');
 const probe = require('../media/probe');
+const thumbnail = require('../media/thumbnail');
 const silences = require('../analysis/silence');
 const keepRanges = require('../editing/ranges');
 const scenes = require('../analysis/scenes');
@@ -15,13 +16,20 @@ const T = require('../../shared/timeline');
 
 const json = [{ name: 'BridgeForge project', extensions: ['bfproj'] }];
 const types = [{ name: 'Media', extensions: ['mp4', 'mov', 'mkv', 'wav', 'mp3', 'jpg', 'jpeg', 'png'] }];
-const media = async p => ({ path: p, name: path.basename(p), url: pathToFileURL(p).href, ...(await probe(p)) });
+const media = async p => {
+  const info = await probe(p);
+  // A failed thumbnail must not stop the import.
+  const thumb = await thumbnail(p, path.join(app.getPath('userData'), 'thumbs'), info).catch(() => null);
+  return { path: p, name: path.basename(p), url: pathToFileURL(p).href, thumb: thumb && pathToFileURL(thumb).href, ...info };
+};
 // Files that cannot be read stay in the list as "missing", so saving does not forget them.
 const load = async paths => (await Promise.allSettled(paths.map(media))).map((r, i) =>
   r.status === 'fulfilled' ? r.value : { path: paths[i], name: path.basename(paths[i]), missing: true });
 const autosavePath = file => file.replace(/(\.bfproj)?$/, '.autosave.bfproj');
 const modified = async file => (await fs.stat(file).catch(() => null))?.mtimeMs || 0;
 let exporting = null;
+// Project files may not point at network paths (see T.local), so refuse them before they get in.
+const NETWORK = 'network paths are not supported, map the folder to a drive letter';
 
 const handlers = {
   // Returns '' when FFmpeg is ready, otherwise the message to show.
@@ -33,12 +41,15 @@ const handlers = {
   },
   import: async () => {
     const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: types });
-    const all = await load(r.filePaths);
-    return { media: all.filter(m => !m.missing), failed: all.filter(m => m.missing).map(m => m.name) };
+    const all = await load(r.filePaths.filter(T.local));
+    const failed = [...all.filter(m => m.missing).map(m => m.name), ...r.filePaths.filter(p => !T.local(p)).map(p => `${path.basename(p)} (${NETWORK})`)];
+    return { media: all.filter(m => !m.missing), failed };
   },
   relink: async () => {
     const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: types });
-    return r.canceled ? null : media(r.filePaths[0]);
+    if (r.canceled) return null;
+    if (!T.local(r.filePaths[0])) throw new Error(`Cannot use this file: ${NETWORK}.`);
+    return media(r.filePaths[0]);
   },
   open: async () => {
     const r = await dialog.showOpenDialog({ filters: json });
@@ -53,7 +64,8 @@ const handlers = {
     const p = await store.read(source);
     const timeline = T.check(p.timeline);
     const found = await load((p.media || timeline.clips.map(c => c.path)).filter(T.local));
-    return { file, media: found, timeline, recovered: source !== file };
+    const bins = Object.fromEntries(Object.entries(p.bins || {}).filter(([, name]) => typeof name === 'string'));
+    return { file, media: found, bins, timeline, recovered: source !== file };
   },
   save: async ({ file, data }) => {
     const target = file || (await dialog.showSaveDialog({ filters: json })).filePath;

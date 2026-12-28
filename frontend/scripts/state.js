@@ -3,7 +3,9 @@ const T = Timeline;
 let media = [], hist = T.history(T.create()), selected = null, playhead = 0, file = null, proposal = null, scale = 20, saveTimer;
 const tl = () => hist.now;
 const clip = () => tl().clips.find(c => c.id === selected);
-const data = () => ({ media: media.map(m => m.path), timeline: tl() });
+// Media path -> bin name.
+let bins = {};
+const data = () => ({ media: media.map(m => m.path), bins, timeline: tl() });
 let savedState = JSON.stringify(data());
 const unsaved = () => JSON.stringify(data()) !== savedState;
 const say = text => { $('status').textContent = text; };

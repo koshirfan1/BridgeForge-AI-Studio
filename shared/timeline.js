@@ -24,14 +24,32 @@
   const add = (t, m, track) => ({ ...t, nextId: t.nextId + 1, clips: [...t.clips,
     { id: t.nextId, track, path: m.path, name: m.name, start: end(t, track), in: 0, out: m.duration, duration: m.duration, fx: {} }] });
   const move = (t, id, start, track) => change(t, id, { start: Math.max(0, start), ...(track && { track }) });
-  const trimStart = (t, id, at) => {
+  const cutStart = (t, id, at) => {
     const c = t.clips.find(o => o.id === id);
     if (!c) return t;
     const cut = c.in + at - c.start;
     // Rounding can leave a tiny negative number at the very start of the source.
     return change(t, id, { start: at, in: cut < 0 && cut > -1e-6 ? 0 : cut });
   };
-  const trimEnd = (t, id, at) => { const c = t.clips.find(o => o.id === id); return c ? change(t, id, { out: c.in + at - c.start }) : t; };
+  const cutEnd = (t, id, at) => { const c = t.clips.find(o => o.id === id); return c ? change(t, id, { out: c.in + at - c.start }) : t; };
+  // Run an edit on a clip and its linked partners. All of them accept it, or nothing changes.
+  function linked(t, id, edit) {
+    let next = t;
+    for (const o of group(t, [id])) {
+      const after = edit(next, o);
+      if (after === next) return t;
+      next = after;
+    }
+    return next;
+  }
+  const trimStart = (t, id, at) => {
+    const c = t.clips.find(o => o.id === id);
+    return c ? linked(t, id, (n, o) => cutStart(n, o.id, o.start + at - c.start)) : t;
+  };
+  const trimEnd = (t, id, at) => {
+    const c = t.clips.find(o => o.id === id);
+    return c ? linked(t, id, (n, o) => cutEnd(n, o.id, o.start + len(o) + at - c.start - len(c))) : t;
+  };
   function split(t, id, at) {
     const c = t.clips.find(o => o.id === id);
     if (!c || at - c.start < MIN || c.start + len(c) - at < MIN) return t;
@@ -89,11 +107,18 @@
     return Math.abs(best - time) <= reach ? best : time;
   }
   // Delete a clip and pull the later clips on its track back to fill the space.
+  // Linked clips are deleted together, and a later clip that moves takes its partners with it.
   function rippleRemove(t, id) {
-    const c = t.clips.find(o => o.id === id);
-    if (!c) return t;
-    return { ...t, clips: t.clips.filter(o => o !== c).map(o =>
-      o.track === c.track && o.start > c.start ? { ...o, start: o.start - len(c) } : o) };
+    const gone = group(t, [id]);
+    if (!gone.length) return t;
+    const rest = t.clips.filter(c => !gone.includes(c));
+    const shift = c => gone.filter(g => g.track === c.track && g.start < c.start).reduce((n, g) => n + len(g), 0);
+    const clips = rest.map(c => {
+      const by = Math.max(...group({ clips: rest }, [c.id]).map(shift));
+      return by ? { ...c, start: c.start - by } : c;
+    });
+    const next = { ...t, clips };
+    return clips.some(c => c.start < -1e-6 || clash(next, c)) ? t : next;
   }
   // A project file may come from someone else, and its values end up in FFmpeg arguments.
   const local = p => typeof p === 'string' && /^([a-zA-Z]:[\\/]|\/(?!\/))/.test(p) && /\.(mp4|mov|mkv|wav|mp3|jpe?g|png)$/i.test(p);
@@ -159,8 +184,7 @@
   }
   // Slip: show a different part of the source without moving the clip.
   function slip(t, id, by) {
-    const c = t.clips.find(o => o.id === id);
-    return c ? change(t, id, { in: +(c.in + by).toFixed(6), out: +(c.out + by).toFixed(6) }) : t;
+    return linked(t, id, (n, c) => change(n, c.id, { in: +(c.in + by).toFixed(6), out: +(c.out + by).toFixed(6) }));
   }
   // Roll: move the cut between this clip and the one touching its end.
   function roll(t, id, by) {

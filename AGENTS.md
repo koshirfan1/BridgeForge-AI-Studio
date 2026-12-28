@@ -46,6 +46,14 @@ Every code folder has a README.md with what is done and what is left.
 
 22. Project files are validated before use; silence removal also cuts linked (detached) audio; "boring" requests find silence; added a Reel 9:16 export preset (`tests/hardening.test.js`). 28 tests pass; UI not checked by hand.
 
+23. Phase 0 (recorded late): FFmpeg startup check, failed imports listed, export progress and cancel (temp file), unsaved-changes prompt, autosave recovery, missing-media relink. UI not checked by hand.
+
+24. Linked clips trim, ripple delete and slip together (roll does not yet); plugin cut/delete follow links; network-path media refused at import (`tests/linked.test.js`). 30 tests pass; app starts. Open question for the user: export currently cuts audio that runs past the last video clip.
+
+25. Media thumbnails (cached in the app's userData) and search (`backend/media/thumbnail.js`). 31 tests pass; not checked by hand. Bins are still missing.
+
+26. Media bins with a filter, saved as `bins` in the project (media path -> name). 31 tests pass; not checked by hand. Still missing in media management: tags, collections.
+
 ## Next, in order
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).

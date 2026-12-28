@@ -15,6 +15,9 @@
 <aside>
     <h2>Media</h2>
     <p>Click a file to add it to the timeline.</p>
+    <input id="search" type="search" aria-label="Search media" placeholder="Search media">
+    <select id="binFilter" aria-label="Show bin"><option value="">All bins</option></select>
+    <datalist id="binNames"></datalist>
     <div id="list"></div>
 </aside>
 <main><video id="video" controls></video><p id="hint">Import media, then click a file to put it on the timeline.</p></main>

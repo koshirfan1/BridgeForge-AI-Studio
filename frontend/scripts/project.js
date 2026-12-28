@@ -11,7 +11,7 @@ $('open').onclick = () => job('Opening', async () => {
   const p = await forge.open();
   if (!p) return;
   clearTimeout(saveTimer);
-  media = p.media; file = p.file; selected = null; proposal = null; copied = null; marker = null;
+  media = p.media; bins = p.bins || {}; file = p.file; selected = null; proposal = null; copied = null; marker = null;
   hist = T.history(p.timeline || T.create());
   // A recovered autosave is not in the project file until the user saves.
   savedState = p.recovered ? '' : JSON.stringify(data());

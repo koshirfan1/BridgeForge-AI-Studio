@@ -2,6 +2,13 @@
 
 ## Unreleased (2026-12-28)
 
+- New: media bins (type a bin name under a file, filter by bin), saved in the project.
+
+- New: thumbnails in the media list and a media search box.
+
+- Fixed: trim, ripple delete and slip keep linked (detached) audio in step; the bridge plugin's cut and delete do too.
+- Fixed: network-path media is refused at import with a message, instead of saving a project that cannot be reopened.
+
 - Security: opened project files are checked (numbers, track names, local media paths only).
 - Fixed: removing silence now also cuts linked (detached) audio.
 - Fixed: "Remove boring parts" finds silence.

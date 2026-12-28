@@ -9,7 +9,7 @@ function element() {
   return {
     style: {}, dataset: {}, classList: { toggle() {} }, value: '', paused: true, children: [],
     replaceChildren(...c) { this.children = c; }, append(...c) { this.children.push(...c); },
-    insertAdjacentHTML() {}, pause() {}, load() {}, removeAttribute() {}, play: async () => {},
+    insertAdjacentHTML() {}, setAttribute() {}, pause() {}, load() {}, removeAttribute() {}, play: async () => {},
     getBoundingClientRect: () => ({ left: 0 })
   };
 }
@@ -52,4 +52,13 @@ test('the UI starts and handles basic editing', () => {
   assert.equal(run('tl().clips.filter(c => c.link).length'), 4);
   ids.get('remove').onclick();
   assert.equal(run('tl().clips.length'), 3);
+
+  // Bins are saved with the project and filter the media list.
+  run("setBin(media[0], 'Interviews')");
+  assert.equal(run("data().bins['a.mp4']"), 'Interviews');
+  ids.get('binFilter').value = 'Interviews';
+  run('listMedia()');
+  assert.equal(ids.get('list').children.length, 1);
+  run("setBin(media[0], '')");
+  assert.equal(run('Object.keys(bins).length'), 0);
 });

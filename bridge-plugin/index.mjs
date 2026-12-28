@@ -62,7 +62,7 @@ function run({ tool, args = {}, root }) {
     const track = args.track || (info.video ? 'V1' : 'A1');
     if (!/^[VA][1-9]$/.test(track) || (track[0] === 'V') !== info.video) fail('That track does not fit this file.');
     next = T.add(t, { path: source, name: path.basename(source), duration: info.duration }, track);
-  } else if (tool === 'cut_clip') next = T.split(t, clip().id, number(args.at, 'at'));
+  } else if (tool === 'cut_clip') next = T.splitLinked(t, clip().id, number(args.at, 'at'));
   else if (tool === 'trim_clip') {
     next = clip() && t;
     if (args.start !== undefined) next = T.trimStart(next, args.clip, number(args.start, 'start'));
@@ -70,7 +70,7 @@ function run({ tool, args = {}, root }) {
   } else if (tool === 'move_clip') {
     if (args.track && !/^[VA][1-9]$/.test(args.track)) fail('Unknown track.');
     next = T.move(t, clip().id, number(args.start, 'start'), args.track);
-  } else if (tool === 'delete_clip') next = args.ripple ? T.rippleRemove(t, clip().id) : T.remove(t, clip().id);
+  } else if (tool === 'delete_clip') next = args.ripple ? T.rippleRemove(t, clip().id) : T.removeMany(t, [clip().id]);
   else if (tool === 'add_effect') {
     if (!['cinematic', 'loudness'].includes(args.effect)) fail('effect must be cinematic or loudness.');
     const c = clip();
