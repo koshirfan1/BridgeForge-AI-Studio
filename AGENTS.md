@@ -32,6 +32,7 @@ Every code folder has a README.md with what is done and what is left.
 12. Phase 1.2 (part): drag clip edges to trim, snapping (S) with a magnet button, with a test. Split moved from S to Ctrl+K. Not yet run.
 13. Phase 1.2 (part): copy, paste at playhead and duplicate (Ctrl+C/V/D) with a test. Not yet run.
 14. Phase 1.5 (part): markers can be selected, named, coloured and deleted, with a test. Not yet run.
+15. Added `tests/export.test.js` (real FFmpeg), `CHANGELOG.md`, new `docs/ROADMAP.md` for the 10-phase plan, updated README and architecture. Backend tests passed on a copy outside this PC; not yet run here.
 
 ## Next, in order
 1. Run the app and fix errors.

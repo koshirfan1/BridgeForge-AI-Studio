@@ -2,14 +2,21 @@
 
 Vision: import a video, say what you want, review the AI's plan, apply, export.
 
-## Install
-Needs Node.js, plus FFmpeg and ffprobe on PATH. Create `package.json` here:
+## Install and run
 
-    {"name":"bridgeforge-ai-studio","version":"0.1.0","private":true,"main":"desktop/main.js","scripts":{"start":"electron ."},"devDependencies":{"electron":"45.7.0"}}
+Needs Node.js, plus FFmpeg and ffprobe on PATH. In this folder:
 
-Then run `npm install` and `npm start`.
+    npm install
+    npm test
+    npm start
 
-## Features (v0.1, untested)
-Projects, media import with metadata, preview, cut timeline, trim, silence removal, colour grade, loudness, MP4 export presets.
+## Features (the app has not been run yet)
 
-See AGENTS.md (start here), docs/ARCHITECTURE.md and docs/ROADMAP.md.
+Projects, media import with metadata, preview, timeline editing (split, merge, razor, edge trim, ripple delete, snapping, copy/paste, markers), silence removal, scene detection, colour grade, loudness, MP4 export.
+
+## Documents
+
+- `AGENTS.md`: start here
+- `docs/ARCHITECTURE.md`: how it is built
+- `docs/ROADMAP.md`: what comes next
+- `CHANGELOG.md`: what changed
