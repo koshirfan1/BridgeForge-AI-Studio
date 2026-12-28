@@ -1,18 +1,22 @@
-function list() {
-  $('list').replaceChildren(...clips.map(c => {
-    const b = document.createElement('button');
-    b.className = 'clip' + (c === clip ? ' on' : '');
-    b.textContent = `${c.name} (${c.duration.toFixed(1)} s${c.width ? `, ${c.width}×${c.height}` : ''})`;
-    b.onclick = () => select(c);
+function listMedia() {
+  $('list').replaceChildren(...media.map(m => {
+    const size = m.width ? `, ${m.width}×${m.height}` : '';
+    const b = el('button', 'item', `${m.name} (${m.duration.toFixed(1)} s${size})`);
+    b.onclick = () => addToTimeline(m);
     return b;
   }));
 }
 
-function select(c) {
-  clip = c; proposal = null;
-  $('notes').replaceChildren(); $('apply').hidden = true;
-  const still = /\.(jpe?g|png)$/i.test(c.path);
-  $('video').hidden = still; $('image').hidden = !still;
-  $('video').src = still ? '' : c.url; $('image').src = still ? c.url : '';
-  list(); draw();
+function addToTimeline(m) {
+  if (/\.(jpe?g|png)$/i.test(m.path)) {
+    $('video').removeAttribute('src');
+    $('video').poster = m.url;
+    delete $('video').dataset.url;
+    return say('Images cannot go on the timeline yet.');
+  }
+  const id = tl().nextId;
+  const next = T.add(tl(), m, /\.(mp3|wav)$/i.test(m.path) ? 'A1' : 'V1');
+  selected = id;
+  apply(next);
+  seek(next.clips.at(-1).start);
 }

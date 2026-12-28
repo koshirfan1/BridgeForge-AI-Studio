@@ -1,15 +1,28 @@
-$('ask').onclick = () => clip && job('Analyzing', async () => {
-  const target = clip;
-  const result = await forge.ask({ request: $('request').value, file: target.path });
-  if (target !== clip) return;
-  proposal = result.edit;
-  const notes = result.notes.length ? result.notes : ['No matching edit found. Try “remove silence”, “cinematic” or “fix audio”.'];
-  $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { textContent: n })));
-  $('apply').hidden = !result.notes.length;
-});
+const showNotes = notes => $('notes').replaceChildren(...notes.map(n => el('li', '', n)));
+
+$('ask').onclick = () => {
+  const c = clip();
+  if (!c) return say('Select a clip on the timeline first.');
+  job('Analyzing', async () => {
+    proposal = null;
+    $('apply').hidden = true;
+    const result = await forge.ask({ request: $('request').value, file: c.path, duration: c.duration });
+    proposal = { ...result, id: c.id };
+    showNotes(result.notes.length ? result.notes : ['No matching edit. Try “remove silence”, “cinematic” or “fix audio”.']);
+    $('apply').hidden = !(result.keep || result.edit.cinematic || result.edit.loudness);
+  });
+};
+
+// One undo step for the whole plan.
 $('apply').onclick = () => {
-  Object.assign(clip.edit, proposal);
+  const c = tl().clips.find(o => o.id === proposal.id);
   $('apply').hidden = true;
-  draw();
-  $('status').textContent = 'Changes applied. Colour and audio show in the export.';
+  if (!c) return say('That clip changed. Ask again.');
+  let next = tl();
+  const { cinematic, loudness } = proposal.edit;
+  if (c.track === 'V1' && (cinematic || loudness)) {
+    next = T.change(next, c.id, { fx: { ...c.fx, ...(cinematic && { cinematic }), ...(loudness && { loudness }) } });
+  }
+  if (proposal.keep) next = T.keep(next, c.id, proposal.keep);
+  say(apply(next) ? 'Plan applied. Colour and audio changes show in the export.' : 'Nothing to change on this clip.');
 };

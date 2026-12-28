@@ -1,5 +1,8 @@
 const fs = require('fs/promises');
 
 exports.read = async file => JSON.parse(await fs.readFile(file, 'utf8'));
-exports.write = (file, clips) => fs.writeFile(file,
-  JSON.stringify({ version: 1, clips: clips.map(c => ({ path: c.path, edit: c.edit })) }, null, 2));
+// Write to a temp file first so a crash cannot leave a half-written project.
+exports.write = async (file, { media, timeline }) => {
+  await fs.writeFile(file + '.tmp', JSON.stringify({ version: 2, media, timeline }, null, 2));
+  await fs.rename(file + '.tmp', file);
+};

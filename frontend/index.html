@@ -3,18 +3,31 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src file:; img-src file:">
 <title>BridgeForge AI Studio</title>
 <link rel="stylesheet" href="styles/app.css">
-<header><strong>BridgeForge AI Studio</strong><button id="import">Import media</button><button id="open">Open project</button><button id="save">Save project</button><span id="status" role="status"></span></header>
-<aside id="list">Import media to begin.</aside>
-<main><video id="video" controls></video><img id="image" hidden alt=""></main>
-<aside><p>Ask for an edit, such as “remove silence” or “make it cinematic”.</p>
-<input id="request" aria-label="Edit request"> <button id="ask">Ask</button>
-<ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button></aside>
-<footer><div id="line"><div id="head"></div></div>
-<button id="in">Set start here</button> <button id="out">Set end here</button> <button id="reset">Reset edits</button>
+<header><strong>BridgeForge AI Studio</strong><button id="import">Import media</button><button id="open">Open project</button><button id="save">Save project</button>
 <select id="preset" aria-label="Export preset"><option value="youtube">YouTube 1080p</option><option value="draft">Draft 720p</option></select>
-<button id="export" class="go">Export MP4</button></footer>
+<button id="export" class="go">Export MP4</button><span id="status" role="status"></span></header>
+<aside><h2>Media</h2><p>Click a file to add it to the timeline.</p><div id="list"></div></aside>
+<main><video id="video" controls></video></main>
+<aside>
+<h2>Inspector</h2><p id="info"></p>
+<h2>Effects</h2>
+<label><input type="checkbox" id="cinematic"> Cinematic colour</label><br>
+<label><input type="checkbox" id="loudness"> Level audio</label>
+<h2>AI assistant</h2>
+<input id="request" aria-label="Edit request" placeholder="Remove boring parts"> <button id="ask">Ask</button>
+<ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button>
+</aside>
+<footer>
+<button id="undo">Undo</button> <button id="redo">Redo</button> <button id="split">Split (S)</button>
+<button id="trimStart">Trim start to playhead</button> <button id="trimEnd">Trim end to playhead</button>
+<button id="remove">Delete</button> <button id="mark">Add marker (M)</button>
+<label>Zoom <input type="range" id="zoom" min="4" max="80" value="20"></label> <span id="time"></span>
+<div id="timeline"><div id="tracks"></div></div>
+</footer>
+<script src="../shared/timeline.js"></script>
 <script src="scripts/state.js"></script>
 <script src="components/media-list.js"></script>
 <script src="components/timeline.js"></script>
+<script src="components/inspector.js"></script>
 <script src="components/assistant.js"></script>
 <script src="scripts/project.js"></script>

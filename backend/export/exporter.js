@@ -1,23 +1,44 @@
 const run = require('../utils/run');
 const probe = require('../media/probe');
-const keepRanges = require('../editing/ranges');
+const T = require('../../shared/timeline');
 
-module.exports = async function exportVideo(file, out, edit, preset) {
-  const info = await probe(file);
-  if (!info.hasVideo) throw new Error('Choose a video clip to export.');
-  const keep = keepRanges(info.duration, edit);
-  if (!keep.length) throw new Error('Nothing left to export. Check the trim points.');
-  const pick = keep.map(([a, b]) => `between(t,${a.toFixed(3)},${b.toFixed(3)})`).join('+');
-  const [height, crf] = preset === 'youtube' ? [1080, 18] : [720, 27];
-  const vf = [`select='${pick}'`, 'setpts=N/FRAME_RATE/TB', `scale=-2:${height}`];
-  if (edit.cinematic) vf.push('eq=contrast=1.08:saturation=1.1', 'colorbalance=rs=-0.04:bs=0.05:rh=0.05:bh=-0.04', 'vignette=PI/5');
-  const args = ['-y', '-i', file, '-vf', vf.join(',')];
-  if (info.hasAudio) {
-    const af = [`aselect='${pick}'`, 'asetpts=N/SR/TB'];
-    if (edit.loudness) af.push('loudnorm=I=-14:TP=-1.5');
-    args.push('-af', af.join(','), '-c:a', 'aac', '-ar', '48000', '-b:a', '192k');
+const GRADE = ',eq=contrast=1.08:saturation=1.1,colorbalance=rs=-0.04:bs=0.05:rh=0.05:bh=-0.04,vignette=PI/5';
+const STEREO = 'aresample=48000,aformat=channel_layouts=stereo';
+
+// Renders V1 (gaps become black) and mixes in the A1/A2 clips.
+module.exports = async function exportTimeline(timeline, out, preset) {
+  const on = test => timeline.clips.filter(test).sort((a, b) => a.start - b.start);
+  if (on(c => c.track === 'V2').length) throw new Error('V2 overlays cannot be exported yet. Move those clips to V1.');
+  const video = on(c => c.track === 'V1');
+  if (!video.length) throw new Error('Add a clip to V1 first.');
+  const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : [1280, 720, 27];
+  const inputs = [], graph = [], parts = [];
+  let n = 0, cursor = 0;
+  const input = c => { inputs.push('-ss', String(c.in), '-t', String(T.len(c)), '-i', c.path); return n++; };
+  const silent = d => `anullsrc=r=48000:cl=stereo,atrim=0:${d}`;
+  for (const c of video) {
+    const gap = c.start - cursor, d = T.len(c), k = parts.length;
+    if (gap > 0.05) {
+      graph.push(`color=c=black:s=${w}x${h}:r=30:d=${gap},format=yuv420p,setsar=1[gv${k}]`, `${silent(gap)}[ga${k}]`);
+      parts.push(`[gv${k}][ga${k}]`);
+    }
+    const i = input(c), j = parts.length;
+    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${c.fx.cinematic ? GRADE : ''}[v${j}]`);
+    graph.push((await probe(c.path)).hasAudio
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}[a${j}]`
+      : `${silent(d)}[a${j}]`);
+    parts.push(`[v${j}][a${j}]`);
+    cursor = c.start + d;
   }
-  args.push('-c:v', 'libx264', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out);
-  await run('ffmpeg', args);
+  graph.push(`${parts.join('')}concat=n=${parts.length}:v=1:a=1[v][main]`);
+  const music = on(c => c.track[0] === 'A').map((c, k) => {
+    graph.push(`[${input(c)}:a]${STEREO},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
+    return `[m${k}]`;
+  });
+  graph.push(music.length
+    ? `[main]${music.join('')}amix=inputs=${music.length + 1}:duration=first:normalize=0,alimiter[a]`
+    : '[main]anull[a]');
+  await run('ffmpeg', ['-y', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
+    '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
   return out;
 };
