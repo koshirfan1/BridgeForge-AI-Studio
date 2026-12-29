@@ -166,6 +166,10 @@ function syncSound() {
   // A media element cannot go above 100%; louder levels are heard in the export.
   const level = c => Math.min(1, Math.max(0, T.volumeAt(c, playhead)));
   const main = tl().clips.find(c => c.id === playing);
+  // Preview the zoom keyframes by showing only part of the picture.
+  const [z, x, y] = main ? T.motionAt(main, playhead) : [1, 0.5, 0.5];
+  const cut = 100 * (1 - 1 / z);
+  video.style.objectViewBox = z > 1 ? `inset(${cut * y}% ${cut * (1 - x)}% ${cut * (1 - y)}% ${cut * x}%)` : 'none';
   if (main) video.volume = level(main);
   const live = video.paused ? [] : tl().clips.filter(c => c.track[0] === 'A' && c.id !== playing && urlOf(c) &&
     playhead >= c.start && playhead < c.start + T.len(c));
@@ -284,6 +288,17 @@ const actions = {
   trimStart: () => apply(T.trimStart(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   trimEnd: () => apply(T.trimEnd(tl(), selected, playhead)) || say('Cannot trim to the playhead.'),
   remove: () => clip() && apply(T.removeMany(tl(), picked())),
+  rippleStart: () => apply(T.rippleTrim(tl(), selected, 'start', playhead)) || say('Put the playhead inside the selected clip.'),
+  rippleEnd: () => apply(T.rippleTrim(tl(), selected, 'end', playhead)) || say('Put the playhead inside the selected clip.'),
+  slideBack: () => apply(T.slide(tl(), selected, -1 / 30)) || say('Slide needs unlinked clips touching both sides.'),
+  slideForward: () => apply(T.slide(tl(), selected, 1 / 30)) || say('Slide needs unlinked clips touching both sides.'),
+  addMotion: () => apply(T.setMotion(tl(), selected, playhead, ['zoom', 'panx', 'pany'].map(id => Number($(id).value)))) || say('Put the playhead inside the selected clip.'),
+  clearMotion: () => {
+    const c = clip();
+    if (!c?.fx.motion) return;
+    const { motion, ...fx } = c.fx;
+    apply(T.change(tl(), c.id, { fx }));
+  },
   detach: () => {
     const c = clip();
     if (!c || !media.find(m => m.path === c.path)?.hasAudio || !apply(T.detach(tl(), c.id))) say('Select a video clip that still has its sound.');

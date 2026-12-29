@@ -65,7 +65,7 @@
     const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
       near(a.start + len(a), b.start) && near(a.out, b.in) &&
       look(a.fx) === look(b.fx);
-    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null, !!fx.muted]);
+    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null, !!fx.muted, fx.motion ?? null]);
     const right = t.clips.find(o => joins(c, o));
     const other = right || t.clips.find(o => joins(o, c));
     if (!other) return t;
@@ -204,7 +204,7 @@
   function roll(t, id, by) {
     const a = t.clips.find(o => o.id === id);
     const b = a && t.clips.find(o => o !== a && o.track === a.track && Math.abs(o.start - a.start - len(a)) < 1e-3);
-    if (!b) return t;
+    if (!b || a.link || b.link) return t;
     const left = { ...a, out: a.out + by }, right = { ...b, start: b.start + by, in: b.in + by };
     if (left.out > a.duration + 1e-6 || right.in < -1e-6 || len(left) < MIN || len(right) < MIN) return t;
     right.in = Math.max(0, right.in);
@@ -250,6 +250,48 @@
     }
     return { ...next, clips: next.clips.map(c => right.includes(c.id) ? { ...c, link } : c) };
   }
+  // Trim an edge to a time and close the space; later clips on the same tracks follow.
+  function rippleTrim(t, id, edge, at) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c) return t;
+    const by = edge === 'start' ? at - c.start : c.start + len(c) - at;
+    if (by <= 0) return t;
+    const next = (edge === 'start' ? trimStart : trimEnd)(t, id, at);
+    if (next === t) return t;
+    const own = group(t, [id]);
+    const later = group(t, t.clips.filter(o => own.some(g => g !== o && g.track === o.track && o.start >= g.start + len(g) - 1e-6)).map(o => o.id));
+    const moving = new Set([...later, ...(edge === 'start' ? own : [])].map(o => o.id));
+    const result = { ...next, clips: next.clips.map(o => moving.has(o.id) ? { ...o, start: o.start - by } : o) };
+    return result.clips.some(o => o.start < -1e-6 || clash(result, o)) ? t : result;
+  }
+  // Slide: move a clip between its two touching neighbours, which grow and shrink to suit.
+  function slide(t, id, by) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c || c.link) return t;
+    const same = t.clips.filter(o => o !== c && o.track === c.track), near = (x, y) => Math.abs(x - y) < 1e-3;
+    const a = same.find(o => near(o.start + len(o), c.start)), b = same.find(o => near(o.start, c.start + len(c)));
+    if (!a || !b || a.link || b.link) return t;
+    const left = { ...a, out: a.out + by }, right = { ...b, start: b.start + by, in: b.in + by };
+    if (left.out > a.duration + 1e-6 || right.in < -1e-6 || len(left) < MIN || len(right) < MIN) return t;
+    right.in = Math.max(0, right.in);
+    return { ...t, clips: t.clips.map(o => o === a ? left : o === b ? right : o === c ? { ...c, start: c.start + by } : o) };
+  }
+  // Zoom/position keyframes: [source time, zoom, x, y], with x and y from 0 to 1.
+  function motionAt(c, at) {
+    const keys = c.fx.motion, s = c.in + at - c.start;
+    if (!keys?.length) return [1, 0.5, 0.5];
+    const i = keys.findIndex(k => k[0] > s);
+    if (i <= 0) return keys.at(i).slice(1);
+    const a = keys[i - 1], b = keys[i], f = (s - a[0]) / (b[0] - a[0]);
+    return [1, 2, 3].map(n => a[n] + (b[n] - a[n]) * f);
+  }
+  function setMotion(t, id, at, value) {
+    const c = t.clips.find(o => o.id === id);
+    if (!c || at < c.start - 1e-6 || at > c.start + len(c) + 1e-6) return t;
+    const s = +(c.in + at - c.start).toFixed(3);
+    const keys = [...(c.fx.motion || []).filter(k => Math.abs(k[0] - s) > 0.05), [s, ...value]].sort((a, b) => a[0] - b[0]);
+    return keys.length > 20 ? t : change(t, id, { fx: { ...c.fx, motion: keys } });
+  }
   // Seconds as HH:MM:SS:FF.
   function timecode(seconds, fps = 30) {
     const frames = Math.round(seconds * fps), s = Math.floor(frames / fps);
@@ -259,6 +301,6 @@
   const commit = (h, next) => next === h.now ? h : { past: [...h.past.slice(-99), h.now], now: next, future: [] };
   const undo = h => h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1), future: [h.now, ...h.future] } : h;
   const redo = h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h;
-  const api = { captions, setTranscript, editCaption, local, check, create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked };
+  const api = { captions, setTranscript, editCaption, local, check, create, len, end, add, change, move, trimStart, trimEnd, split, merge, remove, rippleRemove, trimRange, snap, paste, editMarker, removeMarker, keep, mark, markSource, relink, timecode, history, commit, undo, redo, tracks, addTrack, volumeAt, setKey, slip, roll, group, removeMany, moveGroup, detach, splitLinked, rippleTrim, slide, motionAt, setMotion };
   if (typeof module === 'object') module.exports = api; else root.Timeline = api;
 })(this);

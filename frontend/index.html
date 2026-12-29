@@ -37,6 +37,10 @@
     <label>Contrast <input type="range" id="contrast" min="0.5" max="1.5" step="0.05"></label>
     <label>Saturation <input type="range" id="saturation" min="0" max="2" step="0.05"></label>
     <label>Volume <input type="range" id="volume" min="0" max="2" step="0.05"></label>
+    <label>Zoom <input type="range" id="zoom" min="1" max="3" step="0.05" value="1"></label>
+    <label>Position X <input type="range" id="panx" min="0" max="1" step="0.05" value="0.5"></label>
+    <label>Position Y <input type="range" id="pany" min="0" max="1" step="0.05" value="0.5"></label>
+    <button id="addMotion">Set zoom keyframe</button> <button id="clearMotion">Clear zoom</button>
     <button id="addKey">Add volume keyframe</button> <button id="clearKeys">Clear keyframes</button>
     <p id="keyInfo"></p>
     <div id="captionList"></div>
@@ -61,7 +65,7 @@
     </div>
     <div class="toolbar">
         <button id="addVideo">+ Video track</button><button id="addAudio">+ Audio track</button><i></i>
-        <button id="detach">Detach audio</button><button id="slipBack">Slip left (,)</button><button id="slipForward">Slip right (.)</button><button id="rollBack">Roll left ([)</button><button id="rollForward">Roll right (])</button>
+        <button id="rippleStart">Ripple trim start</button> <button id="rippleEnd">Ripple trim end</button> <button id="slideBack">Slide left</button> <button id="slideForward">Slide right</button> <button id="detach">Detach audio</button><button id="slipBack">Slip left (,)</button><button id="slipForward">Slip right (.)</button><button id="rollBack">Roll left ([)</button><button id="rollForward">Roll right (])</button>
     </div>
     <div id="timeline">
         <div id="tracks"></div>

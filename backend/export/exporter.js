@@ -19,6 +19,23 @@ const adjust = fx => {
 // Noise and voice cleanup, used for every track that has sound.
 const clean = fx => (fx.denoise ? ',highpass=f=80,afftdn=nr=20:nf=-30:tn=1' : '')
   + (fx.voice ? ',equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=-18dB:ratio=3' : '');
+// Zoom and pan over time. Frames are doubled first so slow moves do not jitter.
+const motion = (c, w, h) => {
+  const keys = (Array.isArray(c.fx.motion) ? c.fx.motion : []).slice(0, 20).filter(k => Number.isFinite(k?.[0]));
+  if (!keys.length) return '';
+  const line = (n, min, max, fallback) => {
+    const p = keys.map(k => [+(k[0] - c.in).toFixed(3), num(k[n], min, max, fallback)]).sort((a, b) => a[0] - b[0]);
+    const t = '(on/30)';
+    let expr = String(p.at(-1)[1]);
+    for (let i = p.length - 1; i > 0; i--) {
+      const [a, va] = p[i - 1], [b, vb] = p[i];
+      expr = `if(lt(${t},${b}),${va}+(${vb - va})*(${t}-(${a}))/${Math.max(0.001, b - a)},${expr})`;
+    }
+    return `if(lt(${t},${p[0][0]}),${p[0][1]},${expr})`;
+  };
+  return `,scale=${w * 2}:${h * 2},zoompan=z='${line(1, 1, 4, 1)}':x='(iw-iw/zoom)*(${line(2, 0, 1, 0.5)})':y='(ih-ih/zoom)*(${line(3, 0, 1, 0.5)})':d=1:s=${w}x${h}:fps=30,setsar=1`;
+};
+
 const volume = c => {
   const level = v => num(v, 0, 2, 1);
   // Key times are relative to the start of the trimmed input.
@@ -57,7 +74,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     }
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
-    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}[v${j}]`);
+    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${motion(c, w, h)}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
       ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
       : `${silent(d)}[a${j}]`);

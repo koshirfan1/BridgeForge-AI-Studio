@@ -58,6 +58,8 @@ Every code folder has a README.md with what is done and what is left.
 
 28. UI redesign (icon toolbar, dark theme, media cards). Picture on video clips and waveform on audio clips. Export uses Intel Quick Sync (`h264_qsv`) when a test encode works, else libx264 (speed not measured yet). 35 tests pass; look not checked by hand.
 
+Phase 1 wrap-up: added ripple trim, slide, and zoom/position keyframes (V1 only); roll and slide now refuse linked clips. 30 tests pass; UI not checked by hand.
+
 ## Next, in order
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).
