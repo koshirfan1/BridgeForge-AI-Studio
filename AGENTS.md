@@ -56,6 +56,8 @@ Every code folder has a README.md with what is done and what is left.
 
 27. Auto captions (`backend/captions`, `transcripts` in the timeline). faster-whisper 1.2.1 is installed on this PC. 33 tests pass; transcription from the app and the UI are not yet checked by hand.
 
+28. UI redesign (icon toolbar, dark theme, media cards). Picture on video clips and waveform on audio clips. Export uses Intel Quick Sync (`h264_qsv`) when a test encode works, else libx264 (speed not measured yet). 35 tests pass; look not checked by hand.
+
 ## Next, in order
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).

@@ -76,6 +76,14 @@ function drawTimeline() {
       const box = el('div', c.id === selected || extra.has(c.id) ? 'clip on' : 'clip', c.name);
       box.style.left = c.start * scale + 'px';
       box.style.width = T.len(c) * scale + 'px';
+      const source = media.find(m => m.path === c.path);
+      if (track[0] === 'V' && source?.thumb) box.style.backgroundImage = `url("${source.thumb}")`;
+      // The waveform covers the whole file; shift it so the clip shows its own part.
+      if (track[0] === 'A' && source?.wave) {
+        box.style.backgroundImage = `url("${source.wave}")`;
+        box.style.backgroundSize = `${source.duration * scale}px 100%`;
+        box.style.backgroundPosition = `${-c.in * scale}px 0`;
+      }
       box.draggable = tool === 'select';
       box.ondragstart = e => e.dataTransfer.setData('text', `${c.id},${timeAt(e) - c.start}`);
       box.onclick = e => {

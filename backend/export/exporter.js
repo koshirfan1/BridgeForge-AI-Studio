@@ -104,7 +104,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   };
   try {
     await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
-      '-c:v', 'libx264', '-crf', String(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData, cwd });
+      ...await require('./encoder')(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData, cwd });
     await fs.rename(part, out);
   } finally {
     await fs.rm(part, { force: true, recursive: true, maxRetries: 5 }).catch(() => {});

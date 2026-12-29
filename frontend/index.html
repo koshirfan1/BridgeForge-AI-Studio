@@ -40,6 +40,11 @@
     <button id="addKey">Add volume keyframe</button> <button id="clearKeys">Clear keyframes</button>
     <p id="keyInfo"></p>
     <div id="captionList"></div>
+    <h2>Audio</h2>
+    <select id="audioFormat" aria-label="Audio format"><option value="mp3">MP3</option><option value="wav">WAV</option></select>
+    <select id="audioEffect" aria-label="Audio change"><option value="none">Original</option><option value="clean">Clean voice</option><option value="loud">Louder</option><option value="deep">Deeper voice</option><option value="high">Higher voice</option></select>
+    <button id="extract">Extract audio</button>
+    <p>Saves the selected clip's sound as a new file.</p>
     <h2>AI assistant</h2>
     <input id="request" aria-label="Edit request" placeholder="Remove boring parts"> <button id="ask">Ask</button>
     <ul id="notes"></ul><button id="apply" class="go" hidden>Apply changes</button>
@@ -68,5 +73,6 @@
 <script src="components/timeline.js"></script>
 <script src="components/inspector.js"></script>
 <script src="components/assistant.js"></script>
+<script src="components/audio.js"></script>
 <script src="scripts/project.js"></script>
 <script src="scripts/icons.js"></script>

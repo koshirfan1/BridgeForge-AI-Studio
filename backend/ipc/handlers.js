@@ -10,6 +10,7 @@ const silences = require('../analysis/silence');
 const keepRanges = require('../editing/ranges');
 const scenes = require('../analysis/scenes');
 const transcribe = require('../captions');
+const extractAudio = require('../audio/extract');
 const exportTimeline = require('../export/exporter');
 const store = require('../projects/project-store');
 const { plan } = require('../ai/planner');
@@ -20,8 +21,11 @@ const types = [{ name: 'Media', extensions: ['mp4', 'mov', 'mkv', 'wav', 'mp3', 
 const media = async p => {
   const info = await probe(p);
   // A failed thumbnail must not stop the import.
-  const thumb = await thumbnail(p, path.join(app.getPath('userData'), 'thumbs'), info).catch(() => null);
-  return { path: p, name: path.basename(p), url: pathToFileURL(p).href, thumb: thumb && pathToFileURL(thumb).href, ...info };
+  const dir = path.join(app.getPath('userData'), 'thumbs');
+
+  const thumb = await thumbnail(p, dir, info).catch(() => null);
+    const wave = await thumbnail.waveform(p, dir, info).catch(() => null);
+    return { path: p, name: path.basename(p), url: pathToFileURL(p).href, thumb: thumb && pathToFileURL(thumb).href, wave: wave && pathToFileURL(wave).href, ...info };
 };
 // Files that cannot be read stay in the list as "missing", so saving does not forget them.
 const load = async paths => (await Promise.allSettled(paths.map(media))).map((r, i) =>
@@ -82,6 +86,14 @@ const handlers = {
     return result;
   },
   transcribe: ({ file }) => transcribe(file),
+  extractAudio: async ({ file, from, to, format, effect }) => {
+    if (!T.local(file)) throw new Error(`Cannot use this file: ${NETWORK}.`);
+    const ext = format === 'wav' ? 'wav' : 'mp3';
+    const r = await dialog.showSaveDialog({ defaultPath: `${path.parse(file).name}-audio.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (r.canceled) return null;
+    if (sameFile(file, r.filePath)) throw new Error('Pick a different name from the source file.');
+    return extractAudio(file, r.filePath, { from, to, format: ext, effect });
+  },
   scenes: ({ file }) => scenes(file),
   export: async ({ timeline, media: imported = [], preset }, sender) => {
     const r = await dialog.showSaveDialog({ defaultPath: 'export.mp4', filters: [{ name: 'MP4', extensions: ['mp4'] }] });
