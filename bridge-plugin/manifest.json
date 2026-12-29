@@ -1,11 +1,11 @@
 {
-  "name": "bridgeforge", "version": "1.0.0", "author": "Khan", "description": "Edit and export BridgeForge video projects",
+  "name": "bridgeforge", "version": "1.1.0", "author": "Khan", "description": "Edit and export BridgeForge video projects",
   "category": "video", "level": 3, "runtime": "node", "entry": "index.mjs",
   "tools": [
     { "name": "create_project", "description": "args {project: 'x.bfproj'}" },
     { "name": "show_project", "description": "args {project}" },
     { "name": "import_media", "description": "args {project, file}" },
-    { "name": "add_clip", "description": "args {project, file, track?}" },
+    { "name": "add_clip", "description": "args {project, file, track?}; a video file on A1 gives only its sound" },
     { "name": "cut_clip", "description": "args {project, clip, at}" },
     { "name": "trim_clip", "description": "args {project, clip, start?, end?}" },
     { "name": "ripple_trim", "description": "args {project, clip, edge: start|end, at}" },
@@ -16,6 +16,8 @@
     { "name": "set_zoom", "description": "keyframe: args {project, clip, at, zoom 1-4, x? 0-1, y? 0-1}" },
     { "name": "set_color", "description": "args {project, clip, brightness?, contrast?, saturation?}" },
     { "name": "add_effect", "description": "args {project, clip, effect: cinematic|loudness, on?}" },
+    { "name": "set_captions", "description": "burned-in captions: args {project, file, lines: [[start, end, text]]} in source seconds" },
+    { "name": "set_fade", "description": "V1 fade from/to black: args {project, clip, in?, out?} seconds" },
     { "name": "add_marker", "description": "args {project, at, name?}" },
     { "name": "export_video", "description": "args {project, output: new .mp4, quality?}; short videos only (60 s limit)" }
   ]

@@ -62,6 +62,10 @@ Phase 1 wrap-up: added ripple trim, slide, and zoom/position keyframes (V1 only)
 
 Decision: the owner will not use the app by hand; Claude drives it through the Claude Bridge plugin (`bridge-plugin/`), so new work goes to plugin tools first. Plugin now has export and the Phase 1 edits; `bridge-plugin/app/` is a copy of `backend/` and `shared/` (copy again after changing them). Not yet installed.
 
+Plugin 1.1.0: `set_captions`, and video or audio files can go on audio tracks. Plugin tests pass. Needs reinstalling. Background blur is not in the plugin yet.
+
+Added `set_fade` (V1 fade in/out) to the plugin; the listed plugin, export, caption, timeline and UI tests pass.
+
 ## Next, in order
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).

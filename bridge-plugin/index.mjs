@@ -24,7 +24,7 @@ const number = (value, name) => (Number.isFinite(value) ? value : fail(`${name} 
 
 function probe(file) {
   const d = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', file], { encoding: 'utf8' }));
-  return { duration: Number(d.format.duration) || 0, video: d.streams.some(s => s.codec_type === 'video') };
+  return { duration: Number(d.format.duration) || 0, video: d.streams.some(s => s.codec_type === 'video'), audio: d.streams.some(s => s.codec_type === 'audio') };
 }
 
 function write(file, project) {
@@ -67,7 +67,8 @@ function run({ tool, args = {}, root }) {
     if (!project.media.includes(source)) fail('Import the file first.');
     const info = probe(source);
     const track = args.track || (info.video ? 'V1' : 'A1');
-    if (!/^[VA][1-9]$/.test(track) || (track[0] === 'V') !== info.video) fail('That track does not fit this file.');
+    // A video file may go on an audio track, for example as background music.
+    if (!/^[VA][1-9]$/.test(track) || !(track[0] === 'V' ? info.video : info.audio)) fail('That track does not fit this file.');
     next = T.add(t, { path: source, name: path.basename(source), duration: info.duration }, track);
   } else if (tool === 'cut_clip') next = T.splitLinked(t, clip().id, number(args.at, 'at'));
   else if (tool === 'trim_clip') {
@@ -82,6 +83,16 @@ function run({ tool, args = {}, root }) {
     if (!['cinematic', 'loudness'].includes(args.effect)) fail('effect must be cinematic or loudness.');
     const c = clip();
     next = T.change(t, c.id, { fx: { ...c.fx, [args.effect]: args.on !== false } });
+  } else if (tool === 'set_captions') {
+    const source = inside(root, args.file);
+    if (!project.media.includes(source)) fail('Import the file first.');
+    const ok = l => Array.isArray(l) && Number.isFinite(l[0]) && Number.isFinite(l[1]) && l[1] > l[0] && typeof l[2] === 'string';
+    if (!Array.isArray(args.lines) || !args.lines.every(ok)) fail('lines must be [[start, end, text], ...] in source seconds.');
+    next = T.setTranscript(t, source, args.lines);
+  } else if (tool === 'set_fade') {
+    const c = clip();
+    if (c.track !== 'V1') fail('Fades work on V1 clips only.');
+    next = T.change(t, c.id, { fx: { ...c.fx, fadeIn: number(args.in ?? 0, 'in'), fadeOut: number(args.out ?? 0, 'out') } });
   } else if (tool === 'add_marker') {
     const at = +number(args.at, 'at').toFixed(2);
     next = T.mark(t, at);

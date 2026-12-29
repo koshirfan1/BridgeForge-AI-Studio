@@ -65,7 +65,7 @@
     const joins = (a, b) => a.id !== b.id && a.track === b.track && a.path === b.path &&
       near(a.start + len(a), b.start) && near(a.out, b.in) &&
       look(a.fx) === look(b.fx);
-    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null, !!fx.muted, fx.motion ?? null]);
+    const look = fx => JSON.stringify([!!fx.cinematic, !!fx.loudness, fx.brightness ?? 0, fx.contrast ?? 1, fx.saturation ?? 1, fx.volume ?? 1, fx.volumeKeys ?? null, !!fx.muted, fx.motion ?? null, fx.fadeIn ?? 0, fx.fadeOut ?? 0]);
     const right = t.clips.find(o => joins(c, o));
     const other = right || t.clips.find(o => joins(o, c));
     if (!other) return t;

@@ -14,6 +14,10 @@ test('the plugin edits and exports', t => {
   call('add_clip', { file: 'a.mp4' });
   call('set_zoom', { clip: 1, at: 0, zoom: 1.5 });
   call('detach_audio', { clip: 1 });
+  call('set_captions', { file: 'a.mp4', lines: [[0, 1.5, 'Salam']] });
+  call('add_clip', { file: 'a.mp4', track: 'A2' });
+  call('set_volume', { clip: 3, at: 0, volume: 0.2 });
+  call('set_fade', { clip: 1, in: 0.5, out: 0.5 });
   call('export_video', { output: 'out.mp4' });
   assert.ok(fs.statSync(path.join(root, 'out.mp4')).size > 1000);
 });

@@ -36,6 +36,13 @@ const motion = (c, w, h) => {
   return `,scale=${w * 2}:${h * 2},zoompan=z='${line(1, 1, 4, 1)}':x='(iw-iw/zoom)*(${line(2, 0, 1, 0.5)})':y='(ih-ih/zoom)*(${line(3, 0, 1, 0.5)})':d=1:s=${w}x${h}:fps=30,setsar=1`;
 };
 
+// Fade from and to black (or silence), in seconds, limited to half the clip.
+const fade = (c, a) => {
+  const len = c.out - c.in, d = v => num(v, 0, len / 2, 0);
+  const i = d(c.fx.fadeIn), o = d(c.fx.fadeOut);
+  return (i ? `,${a}fade=t=in:st=0:d=${i}` : '') + (o ? `,${a}fade=t=out:st=${+(len - o).toFixed(3)}:d=${o}` : '');
+};
+
 const volume = c => {
   const level = v => num(v, 0, 2, 1);
   // Key times are relative to the start of the trimmed input.
@@ -74,9 +81,9 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     }
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
-    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${motion(c, w, h)}[v${j}]`);
+    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${motion(c, w, h)}${fade(c, '')}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
-      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}[a${j}]`
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}${fade(c, 'a')}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
