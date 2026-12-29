@@ -53,6 +53,13 @@ function run({ tool, args = {}, root }) {
     return 'Imported ' + path.basename(source);
   }
 
+  if (tool === 'export_video') {
+    const out = inside(root, args.output);
+    if (!/\.mp4$/i.test(out) || fs.existsSync(out)) fail('output must be a new .mp4 file.');
+    const exportTimeline = createRequire(import.meta.url)('./app/backend/export/exporter.js');
+    return exportTimeline(T.check(t), out, args.quality || 'draft').then(() => 'Exported ' + out);
+  }
+
   const clip = () => t.clips.find(c => c.id === args.clip) || fail('No clip with id ' + args.clip);
   let next;
   if (tool === 'add_clip') {
@@ -79,6 +86,13 @@ function run({ tool, args = {}, root }) {
     const at = +number(args.at, 'at').toFixed(2);
     next = T.mark(t, at);
     if (args.name) next = T.editMarker(next, at, { name: String(args.name) });
+  } else if (['detach_audio', 'ripple_trim', 'set_volume', 'set_zoom', 'set_color'].includes(tool)) {
+    const c = clip();
+    if (tool === 'detach_audio') next = T.detach(t, c.id);
+    else if (tool === 'ripple_trim') next = T.rippleTrim(t, c.id, args.edge === 'start' ? 'start' : 'end', number(args.at, 'at'));
+    else if (tool === 'set_volume') next = T.setKey(t, c.id, number(args.at, 'at'), number(args.volume, 'volume'));
+    else if (tool === 'set_zoom') next = T.setMotion(t, c.id, number(args.at, 'at'), [number(args.zoom, 'zoom'), args.x ?? 0.5, args.y ?? 0.5]);
+    else next = T.change(t, c.id, { fx: { ...c.fx, ...Object.fromEntries(['brightness', 'contrast', 'saturation'].filter(k => args[k] !== undefined).map(k => [k, number(args[k], k)])) } });
   } else fail('Unknown tool: ' + tool);
 
   if (next === t) fail('Nothing changed: the time or position is not valid for this clip.');
@@ -88,7 +102,7 @@ function run({ tool, args = {}, root }) {
 
 let input = '';
 process.stdin.on('data', chunk => (input += chunk));
-process.stdin.on('end', () => {
-  try { console.log(run(JSON.parse(input))); }
+process.stdin.on('end', async () => {
+  try { console.log(await run(JSON.parse(input))); }
   catch (e) { console.error(e.message); process.exit(1); }
 });
