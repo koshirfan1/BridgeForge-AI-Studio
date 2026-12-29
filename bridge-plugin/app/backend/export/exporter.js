@@ -57,6 +57,20 @@ const volume = c => {
   return `,volume='if(lt(t,${keys[0][0]}),${keys[0][1]},${expr})':eval=frame`;
 };
 
+const TRANSITIONS = ['fade', 'dissolve', 'wipeleft', 'wiperight', 'slideleft', 'slideright', 'fadeblack', 'fadewhite'];
+// Cuts a fraction off each side: [left, top, right, bottom].
+const crop = fx => {
+  const [l, t, r, b] = [0, 1, 2, 3].map(i => num(fx.transform?.crop?.[i], 0, 0.45, 0));
+  return l || t || r || b ? `crop=iw*${1 - l - r}:ih*${1 - t - b}:iw*${l}:ih*${t},` : '';
+};
+const angle = fx => num(fx.transform?.rotate, -360, 360, 0) * Math.PI / 180;
+const clock = s => new Date(Math.round(s * 1000)).toISOString().slice(12, 22);
+const ass = (titles, w, h) => {
+  const unit = Math.min(w, h);
+  return `[Script Info]\nPlayResX: ${w}\nPlayResY: ${h}\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BorderStyle,Outline,Alignment,MarginL,MarginR,MarginV\nStyle: center,Arial,${Math.round(unit / 12)},&H00FFFFFF,&H00000000,1,3,5,40,40,40\nStyle: lower,Arial,${Math.round(unit / 22)},&H00FFFFFF,&H00000000,1,2,1,${Math.round(w / 16)},40,${Math.round(h / 8)}\n[Events]\nFormat: Layer,Start,End,Style,Text\n`
+    + titles.map(t => `Dialogue: 0,${clock(t.at)},${clock(t.at + t.duration)},${t.style === 'lower' ? 'lower' : 'center'},${t.text.replace(/[{}\\]/g, '').replace(/\s+/g, ' ').slice(0, 200)}`).join('\n') + '\n';
+};
+
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
 module.exports = async function exportTimeline(timeline, out, preset, { signal, onProgress } = {}) {
   T.check(timeline);
@@ -81,7 +95,20 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     }
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
-    graph.push(`[${i}:v]${fit},setsar=1,fps=30,format=yuv420p${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${motion(c, w, h)}${fade(c, '')}[v${j}]`);
+    const look = k => `${crop(k.fx)}${fit},setsar=1,fps=30,format=yuv420p${adjust(k.fx)}${k.fx.cinematic ? GRADE : ''}`;
+    const turn = angle(c.fx), tr = c.fx.transition;
+    const chain = `[${i}:v]${look(c)}${turn ? `,rotate=${turn}:c=black` : ''}${motion(c, w, h)}${fade(c, '')}`;
+    if (TRANSITIONS.includes(tr?.type)) {
+      // The previous clip's spare footage plays under the start of this one, so lengths do not change.
+      const prev = video[video.indexOf(c) - 1];
+      const touching = prev && Math.abs(c.start - prev.start - T.len(prev)) < 0.05;
+      const image = touching && (await probe(prev.path)).image;
+      const spare = touching ? Math.min(num(tr.duration, 0.1, 3, 0.5), d / 2, image ? 3 : prev.duration - prev.out) : 0;
+      if (!(spare >= 0.1)) throw new Error(`Clip ${c.id}: a transition needs a clip touching its start, with spare footage after that clip's end.`);
+      const tail = input({ ...prev, in: prev.out, out: prev.out + spare }, image);
+      graph.push(`${chain},settb=AVTB[b${j}]`, `[${tail}:v]${look(prev)},settb=AVTB[p${j}]`,
+        `[p${j}][b${j}]xfade=transition=${tr.type}:duration=${spare}:offset=0[v${j}]`);
+    } else graph.push(`${chain}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
       ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}${fade(c, 'a')}[a${j}]`
       : `${silent(d)}[a${j}]`);
@@ -99,8 +126,10 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   const overlaySound = [];
   for (const [k, c] of upper.entries()) {
     const info = await probe(c.path), i = input(c, info.image), stop = c.start + T.len(c);
-    graph.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,fps=30${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
-      `${top}[o${k}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
+    const place = c.fx.transform || {}, size = num(place.size, 0.05, 2, 1), turn = angle(c.fx);
+    const spin = turn ? `,format=rgba,rotate=${turn}:c=none:ow=rotw(${turn}):oh=roth(${turn})` : '';
+    graph.push(`[${i}:v]${crop(c.fx)}scale=${Math.round(w * size)}:${Math.round(h * size)}:force_original_aspect_ratio=decrease,fps=30${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${spin},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
+      `${top}[o${k}]overlay=(W-w)/2+(${num(place.x, -1, 1, 0)})*W:(H-h)/2+(${num(place.y, -1, 1, 0)})*H:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
     top = `[t${k}]`;
     if (info.hasAudio && !c.fx.muted) {
       graph.push(`[${i}:a]${STEREO}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
@@ -109,9 +138,12 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   }
   // FFmpeg runs inside a temp folder, so the subtitle filter needs no path escaping.
   const lines = T.captions(timeline);
-  const cwd = lines.length ? await fs.mkdtemp(path.join(os.tmpdir(), 'bf-cap-')) : undefined;
-  if (cwd) await fs.writeFile(path.join(cwd, 'captions.srt'), srt(lines));
-  graph.push(`${top}${cwd ? 'subtitles=captions.srt,' : ''}format=yuv420p[v]`);
+  const titles = (Array.isArray(timeline.titles) ? timeline.titles : [])
+    .filter(t => Number.isFinite(t?.at) && t.at >= 0 && t.duration > 0 && typeof t.text === 'string').slice(0, 100);
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'bf-cap-'));
+  if (lines.length) await fs.writeFile(path.join(cwd, 'captions.srt'), srt(lines));
+  if (titles.length) await fs.writeFile(path.join(cwd, 'titles.ass'), ass(titles, w, h));
+  graph.push(`${top}${lines.length ? 'subtitles=captions.srt,' : ''}${titles.length ? 'ass=titles.ass,' : ''}format=yuv420p[v]`);
   const music = on(c => c.track[0] === 'A').map((c, k) => {
     graph.push(`[${input(c)}:a]${STEREO}${clean(c.fx)}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
     return `[m${k}]`;
@@ -121,13 +153,15 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     ? `[main]${music.join('')}amix=inputs=${music.length + 1}:duration=first:normalize=0,alimiter[a]`
     : '[main]anull[a]');
   // Render to a temp file so a failed or cancelled export never damages an existing video.
-  const part = `${out}.${Date.now()}.part.mp4`;
+  const part = `${path.resolve(out)}.${Date.now()}.part.mp4`;
   const onData = text => {
     const us = Number([...text.matchAll(/out_time_us=(\d+)/g)].at(-1)?.[1]);
     if (us && onProgress) onProgress(Math.min(99, Math.round(us / 1e4 / cursor)));
   };
   try {
-    await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]',
+    // A file, not an argument: long timelines would pass the Windows command length limit.
+    await fs.writeFile(path.join(cwd, 'graph.txt'), graph.join(';'));
+    await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-/filter_complex', 'graph.txt', '-map', '[v]', '-map', '[a]',
       ...await require('./encoder')(crf), '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', part], { signal, onData, cwd });
     await fs.rename(part, out);
   } finally {

@@ -67,6 +67,8 @@ Plugin 1.1.0: `set_captions`, and video or audio files can go on audio tracks. P
 Added `set_fade` (V1 fade in/out) to the plugin; the listed plugin, export, caption, timeline and UI tests pass.
 
 ## Next, in order
+- Plugin 1.3.0 (Batch 1, part): `set_transition`, `set_transform`, `add_title`; export passes the filter graph as a file. Filter syntax checked on Linux only; export itself NOT run. Left: speed, text-based editing, background export, app UI and preview for these.
+0. Plugin 1.2.0: `blur_background` added to the manifest and now renders through a temp file. Not run. Needs reinstalling. Open: the 55 s limit is probably too short for Mask R-CNN on CPU, and `bg_blur.py` is tuned to one video (large people only).
 1. `npm start`, try the UI by hand, fix what breaks. `git init` and first commit.
 2. Media: thumbnails, bins, search (prompt phase 2).
 3. Captions: reuse Claude Bridge `transcribe`.

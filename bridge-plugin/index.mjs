@@ -41,7 +41,14 @@ function run({ tool, args = {}, root }) {
     if (!/\.(mp4|mov|mkv)$/i.test(source) || !/\.mp4$/i.test(out) || fs.existsSync(out)) fail('input must be a video and output a new .mp4 file.');
     if (probe(source).duration > 15) fail('Background blur is limited to clips of 15 seconds.');
     const script = fileURLToPath(new URL('./bg_blur.py', import.meta.url));
-    execFileSync(process.env.PYTHON_PATH || 'python', [script, source, out], { timeout: 55_000, stdio: ['ignore', 'ignore', 'pipe'] });
+    // Render to a temp name so a timeout cannot leave a half video under the final one.
+    const part = `${out}.${Date.now()}.part.mp4`;
+    try {
+      execFileSync(process.env.PYTHON_PATH || 'python', [script, source, part], { timeout: 55_000, stdio: ['ignore', 'ignore', 'pipe'] });
+      fs.renameSync(part, out);
+    } finally {
+      try { fs.rmSync(part, { force: true, recursive: true, maxRetries: 5 }); } catch { /* still locked: the .part file stays */ }
+    }
     return 'Blurred video saved to ' + out;
   }
   const file = inside(root, args.project);
@@ -103,6 +110,32 @@ function run({ tool, args = {}, root }) {
     const c = clip();
     if (c.track !== 'V1') fail('Fades work on V1 clips only.');
     next = T.change(t, c.id, { fx: { ...c.fx, fadeIn: number(args.in ?? 0, 'in'), fadeOut: number(args.out ?? 0, 'out') } });
+  } else if (tool === 'set_transition') {
+    const c = clip();
+    const types = ['none', 'fade', 'dissolve', 'wipeleft', 'wiperight', 'slideleft', 'slideright', 'fadeblack', 'fadewhite'];
+    if (c.track !== 'V1') fail('Transitions work on V1 clips only.');
+    if (!types.includes(args.type)) fail('type must be one of: ' + types.join(', '));
+    const transition = args.type === 'none' ? undefined : { type: args.type, duration: number(args.duration ?? 0.5, 'duration') };
+    next = T.change(t, c.id, { fx: { ...c.fx, transition } });
+  } else if (tool === 'set_transform') {
+    const c = clip();
+    if (c.track[0] !== 'V') fail('Transform works on video clips only.');
+    if (c.track === 'V1' && ['size', 'x', 'y'].some(k => args[k] !== undefined)) fail('size, x and y need the clip on V2 or higher.');
+    const transform = { ...c.fx.transform };
+    for (const k of ['size', 'x', 'y', 'rotate']) if (args[k] !== undefined) transform[k] = number(args[k], k);
+    if (args.crop !== undefined) {
+      if (!Array.isArray(args.crop) || args.crop.length !== 4) fail('crop must be [left, top, right, bottom] as fractions.');
+      transform.crop = args.crop.map(v => number(v, 'crop'));
+    }
+    next = T.change(t, c.id, { fx: { ...c.fx, transform } });
+  } else if (tool === 'add_title') {
+    // { clear: true } removes every title.
+    if (args.clear) next = { ...t, titles: [] };
+    else {
+      const at = number(args.at, 'at'), duration = number(args.duration ?? 3, 'duration');
+      if (at < 0 || duration <= 0 || typeof args.text !== 'string' || !args.text.trim()) fail('A title needs text, at >= 0 and a positive duration.');
+      next = { ...t, titles: [...(t.titles || []), { at, duration, text: args.text, style: args.style === 'lower' ? 'lower' : 'center' }] };
+    }
   } else if (tool === 'add_marker') {
     const at = +number(args.at, 'at').toFixed(2);
     next = T.mark(t, at);
