@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const T = createRequire(import.meta.url)('./timeline.cjs');
 const fail = message => { throw new Error(message); };
@@ -34,6 +35,15 @@ function write(file, project) {
 }
 
 function run({ tool, args = {}, root }) {
+  // Works on a video file, not a project: import the result afterwards.
+  if (tool === 'blur_background') {
+    const source = inside(root, args.input), out = inside(root, args.output);
+    if (!/\.(mp4|mov|mkv)$/i.test(source) || !/\.mp4$/i.test(out) || fs.existsSync(out)) fail('input must be a video and output a new .mp4 file.');
+    if (probe(source).duration > 15) fail('Background blur is limited to clips of 15 seconds.');
+    const script = fileURLToPath(new URL('./bg_blur.py', import.meta.url));
+    execFileSync(process.env.PYTHON_PATH || 'python', [script, source, out], { timeout: 55_000, stdio: ['ignore', 'ignore', 'pipe'] });
+    return 'Blurred video saved to ' + out;
+  }
   const file = inside(root, args.project);
   if (!file.endsWith('.bfproj')) fail('project must end in .bfproj');
   if (tool === 'create_project') {
