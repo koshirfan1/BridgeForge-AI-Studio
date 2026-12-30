@@ -2,9 +2,10 @@
 // timeline.cjs is a copy of ../shared/timeline.js made before installing, so the approved code is fixed.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { speedArgs, multicam } from './extras.mjs';
 
 const T = createRequire(import.meta.url)('./timeline.cjs');
 const fail = message => { throw new Error(message); };
@@ -51,6 +52,33 @@ function run({ tool, args = {}, root }) {
     }
     return 'Blurred video saved to ' + out;
   }
+  // Like blur, this writes a new video file: import the result afterwards.
+  if (tool === 'change_speed') {
+    const source = inside(root, args.input), out = inside(root, args.output);
+    if (!/\.(mp4|mov|mkv)$/i.test(source) || !/\.mp4$/i.test(out) || fs.existsSync(out)) fail('input must be a video and output a new .mp4 file.');
+    const info = probe(source);
+    const from = number(args.from ?? 0, 'from'), to = number(args.to ?? info.duration, 'to');
+    if (!(from >= 0 && to > from && to - from <= 60)) fail('Choose a section of at most 60 seconds with from and to.');
+    const part = `${out}.${Date.now()}.part.mp4`;
+    try {
+      execFileSync('ffmpeg', speedArgs(source, part, number(args.speed, 'speed'), info.audio, from, to), { timeout: 55_000, stdio: ['ignore', 'ignore', 'pipe'] });
+      fs.renameSync(part, out);
+    } finally {
+      try { fs.rmSync(part, { force: true }); } catch { /* still locked: the .part file stays */ }
+    }
+    return 'Saved ' + out;
+  }
+  if (tool === 'export_status') {
+    const out = inside(root, args.output), job = out + '.job.json';
+    if (!fs.existsSync(job)) fail('No background export was started for that file.');
+    const state = JSON.parse(fs.readFileSync(job, 'utf8'));
+    if (state.status === 'running' && Date.now() - state.at > 60_000) state.status = 'stopped unexpectedly';
+    if (args.cancel && state.status === 'running') {
+      fs.writeFileSync(out + '.cancel', '');
+      return 'Cancel requested.';
+    }
+    return JSON.stringify(state);
+  }
   const file = inside(root, args.project);
   if (!file.endsWith('.bfproj')) fail('project must end in .bfproj');
   if (tool === 'create_project') {
@@ -73,6 +101,19 @@ function run({ tool, args = {}, root }) {
   if (tool === 'export_video') {
     const out = inside(root, args.output);
     if (!/\.mp4$/i.test(out) || fs.existsSync(out)) fail('output must be a new .mp4 file.');
+    if (args.background) {
+      T.check(t);
+      const job = out + '.job.json';
+      if (fs.existsSync(job)) {
+        const last = JSON.parse(fs.readFileSync(job, 'utf8'));
+        if (last.status === 'running' && Date.now() - last.at < 60_000) fail('That file is already being exported.');
+      }
+      fs.writeFileSync(job, JSON.stringify({ status: 'running', percent: 0, at: Date.now() }));
+      fs.rmSync(out + '.cancel', { force: true });
+      const worker = fileURLToPath(new URL('./export-worker.mjs', import.meta.url));
+      spawn(process.execPath, [worker, file, out, args.quality || 'draft'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      return 'Export started in the background. Check it with export_status.';
+    }
     const exportTimeline = createRequire(import.meta.url)('./app/backend/export/exporter.js');
     return exportTimeline(T.check(t), out, args.quality || 'draft').then(() => 'Exported ' + out);
   }
@@ -149,7 +190,7 @@ function run({ tool, args = {}, root }) {
     else {
       const at = number(args.at, 'at'), duration = number(args.duration ?? 3, 'duration');
       if (at < 0 || duration <= 0 || typeof args.text !== 'string' || !args.text.trim()) fail('A title needs text, at >= 0 and a positive duration.');
-      next = { ...t, titles: [...(t.titles || []), { at, duration, text: args.text, style: args.style === 'lower' ? 'lower' : 'center' }] };
+      next = { ...t, titles: [...(t.titles || []), { at, duration, text: args.text, style: ['lower', 'pop', 'slide', 'banner'].includes(args.style) ? args.style : 'center' }] };
     }
   } else if (tool === 'set_fx') {
     const c = clip(), fx = { ...c.fx };
@@ -175,6 +216,16 @@ function run({ tool, args = {}, root }) {
       fx.lut = lut;
     }
     next = T.change(t, c.id, { fx });
+  } else if (tool === 'multicam') {
+    if (!Array.isArray(args.cameras) || args.cameras.length < 2 || !Array.isArray(args.cuts) || !args.cuts.length) fail('multicam needs at least two cameras and a list of cuts.');
+    const cameras = args.cameras.map((name, i) => {
+      const source = inside(root, name);
+      if (!project.media.includes(source)) fail('Import every camera file first.');
+      const info = probe(source);
+      if (!info.video || (i === 0 && !info.audio)) fail('Cameras need video, and camera 0 needs sound.');
+      return { path: source, name: path.basename(source), duration: info.duration, offset: number(args.offsets?.[i] ?? 0, 'offset') };
+    });
+    next = multicam(t, cameras, args.cuts.map(c => [number(c?.[0], 'time'), c?.[1]]), number(args.end, 'end'));
   } else if (tool === 'add_marker') {
     const at = +number(args.at, 'at').toFixed(2);
     next = T.mark(t, at);

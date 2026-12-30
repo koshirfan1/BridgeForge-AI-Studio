@@ -1,5 +1,5 @@
 {
-  "name": "bridgeforge", "version": "1.5.0", "author": "Khan", "description": "Edit and export BridgeForge video projects",
+  "name": "bridgeforge", "version": "1.7.0", "author": "Khan", "description": "Edit and export BridgeForge video projects",
   "category": "video", "level": 3, "runtime": "node", "entry": "index.mjs",
   "tools": [
     { "name": "create_project", "description": "args {project: 'x.bfproj'}" },
@@ -21,10 +21,13 @@
     { "name": "blur_background", "description": "blur behind people: args {input: video (max 15 s), output: new .mp4}" },
     { "name": "set_transition", "description": "transition into a V1 clip from the touching one before it: args {project, clip, type: fade|dissolve|wipeleft|wiperight|slideleft|slideright|fadeblack|fadewhite|none, duration? 0.1-3}" },
     { "name": "set_transform", "description": "args {project, clip, crop? [l,t,r,b] 0-0.45, rotate? degrees, and for V2+ only: size? 0.05-2, x? -1..1, y? -1..1}" },
-    { "name": "add_title", "description": "args {project, at, text, duration?, style? center|lower} or {project, clear: true}" },
+    { "name": "add_title", "description": "args {project, at, text, duration?, style? center|lower|pop|slide|banner} or {project, clear: true}" },
     { "name": "remove_parts", "description": "cut spoken or unwanted parts and close the gaps: args {project, clip, ranges: [[from, to]]} in source seconds" },
     { "name": "set_fx", "description": "args {project, clip, preset? warm|cool|bw|vintage|none, lut? .cube file|none, stabilize? bool, key? green screen colour #00ff00|none (V2+), eq? voice|bass|bright|none, duck? bool (music on A track)}" },
+    { "name": "change_speed", "description": "slow motion or fast forward as a new file: args {input, output: new .mp4, speed 0.25-4, from?, to?} (section up to 60 s)" },
+    { "name": "multicam", "description": "build an empty timeline from synced cameras: args {project, cameras: [imported files], offsets?: [seconds], cuts: [[time, camera index]], end}; sound from camera 0" },
     { "name": "add_marker", "description": "args {project, at, name?}" },
-    { "name": "export_video", "description": "args {project, output: new .mp4, quality?}; short videos only (60 s limit)" }
+    { "name": "export_video", "description": "args {project, output: new .mp4, quality?, background? true for videos that take over 60 s}" },
+    { "name": "export_status", "description": "progress of a background export: args {output, cancel?: true}" }
   ]
 }

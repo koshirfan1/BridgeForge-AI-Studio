@@ -67,6 +67,9 @@ Plugin 1.1.0: `set_captions`, and video or audio files can go on audio tracks. P
 Added `set_fade` (V1 fade in/out) to the plugin; the listed plugin, export, caption, timeline and UI tests pass.
 
 ## Next, in order
+- 1.7.0: `change_speed` (new file) and `multicam`, logic in `bridge-plugin/extras.mjs`. That logic passed a sandbox test; the plugin wiring is NOT run. No agent restart is needed after install (registry is read per call); install leaves the plugin disabled, so enable it. Left: app preview proxies, masks.
+- 1.6.0: background export (`export_video` with `background: true`, `export_status`, `export-worker.mjs`, 2 h cap; the worker is a detached process that outlives the plugin call) and title styles pop, slide, banner. NOT run; needs install. Batch 3 left: preview proxies, multicam. AI Director needs no code yet: Claude plans with these tools.
+- 1.5.0 verified on the PC (`exports/test15.mp4`: remove_parts, bw, LUT, PiP, chroma key on frames; duration 6 s). EQ, ducking and stabilize ran without error but their effect is unchecked.
 - Plugin 1.5.0 (Batch 2): `set_fx` (preset, LUT, stabilize, green screen, EQ, ducking). Filters checked on Linux only; not run on the PC, needs install. Reframe and beat cuts: use Bridge `reframe` and `audio_beats` with `cut_clip`. Masks not built.
 - 1.3.0 export verified on the PC (`exports/test13.mp4`: transition, title, crop, rotate). Plugin 1.4.0 adds `remove_parts` for text-based editing; not run, needs reinstall. Idea: lower-third title is small for reels.
 - Plugin 1.3.0 (Batch 1, part): `set_transition`, `set_transform`, `add_title`; export passes the filter graph as a file. Filter syntax checked on Linux only; export itself NOT run. Left: speed, text-based editing, background export, app UI and preview for these.

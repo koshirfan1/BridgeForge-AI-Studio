@@ -71,9 +71,20 @@ const crop = fx => {
 const angle = fx => num(fx.transform?.rotate, -360, 360, 0) * Math.PI / 180;
 const clock = s => new Date(Math.round(s * 1000)).toISOString().slice(12, 22);
 const ass = (titles, w, h) => {
-  const unit = Math.min(w, h);
-  return `[Script Info]\nPlayResX: ${w}\nPlayResY: ${h}\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BorderStyle,Outline,Alignment,MarginL,MarginR,MarginV\nStyle: center,Arial,${Math.round(unit / 12)},&H00FFFFFF,&H00000000,1,3,5,40,40,40\nStyle: lower,Arial,${Math.round(unit / 22)},&H00FFFFFF,&H00000000,1,2,1,${Math.round(w / 16)},40,${Math.round(h / 8)}\n[Events]\nFormat: Layer,Start,End,Style,Text\n`
-    + titles.map(t => `Dialogue: 0,${clock(t.at)},${clock(t.at + t.duration)},${t.style === 'lower' ? 'lower' : 'center'},${t.text.replace(/[{}\\]/g, '').replace(/\s+/g, ' ').slice(0, 200)}`).join('\n') + '\n';
+  const unit = Math.min(w, h), x = Math.round(w / 16), y = h - Math.round(h / 6);
+  // Title templates: style name and the animation tags put before the text.
+  const templates = {
+    center: ['center', ''], lower: ['lower', ''],
+    pop: ['center', '{\\fad(150,150)\\fscx50\\fscy50\\t(0,250,\\fscx100\\fscy100)}'],
+    slide: ['lower', `{\\fad(0,150)\\move(${-w / 2},${y},${x},${y},0,400)}`],
+    banner: ['banner', '{\\fad(200,200)}']
+  };
+  const line = t => {
+    const [style, tags] = Object.hasOwn(templates, t.style) ? templates[t.style] : templates.center;
+    return `Dialogue: 0,${clock(t.at)},${clock(t.at + t.duration)},${style},${tags}${t.text.replace(/[{}\\]/g, '').replace(/\s+/g, ' ').slice(0, 200)}`;
+  };
+  return `[Script Info]\nPlayResX: ${w}\nPlayResY: ${h}\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BorderStyle,Outline,Alignment,MarginL,MarginR,MarginV\nStyle: center,Arial,${Math.round(unit / 12)},&H00FFFFFF,&H00000000,1,3,5,40,40,40\nStyle: lower,Arial,${Math.round(unit / 18)},&H00FFFFFF,&H00000000,1,3,1,${x},40,${Math.round(h / 6)}\nStyle: banner,Arial,${Math.round(unit / 16)},&H00FFFFFF,&H40000000,3,12,2,40,40,${Math.round(h / 6)}\n[Events]\nFormat: Layer,Start,End,Style,Text\n`
+    + titles.map(line).join('\n') + '\n';
 };
 
 // Renders V1 (gaps become black) and mixes in the A1/A2 clips.
