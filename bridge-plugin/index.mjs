@@ -106,6 +106,21 @@ function run({ tool, args = {}, root }) {
     const ok = l => Array.isArray(l) && Number.isFinite(l[0]) && Number.isFinite(l[1]) && l[1] > l[0] && typeof l[2] === 'string';
     if (!Array.isArray(args.lines) || !args.lines.every(ok)) fail('lines must be [[start, end, text], ...] in source seconds.');
     next = T.setTranscript(t, source, args.lines);
+  } else if (tool === 'remove_parts') {
+    const c = clip();
+    if (!Array.isArray(args.ranges) || !args.ranges.length) fail('ranges must be [[from, to], ...] in source seconds.');
+    const cuts = args.ranges.map(r => [number(r?.[0], 'from'), number(r?.[1], 'to')]).sort((a, b) => a[0] - b[0]);
+    const kept = [];
+    let at = c.in;
+    for (const [a, b] of cuts) {
+      if (a > at) kept.push([at, Math.min(a, c.out)]);
+      at = Math.max(at, b);
+    }
+    if (at < c.out) kept.push([at, c.out]);
+    next = T.keep(t, c.id, kept);
+    // Only the first piece keeps the clip's incoming transition.
+    const later = next.clips.filter(k => k.id >= t.nextId && k.track === c.track).sort((a, b) => a.start - b.start).slice(1);
+    next = next === t ? t : { ...next, clips: next.clips.map(k => later.includes(k) ? { ...k, fx: { ...k.fx, transition: undefined } } : k) };
   } else if (tool === 'set_fade') {
     const c = clip();
     if (c.track !== 'V1') fail('Fades work on V1 clips only.');
@@ -136,6 +151,30 @@ function run({ tool, args = {}, root }) {
       if (at < 0 || duration <= 0 || typeof args.text !== 'string' || !args.text.trim()) fail('A title needs text, at >= 0 and a positive duration.');
       next = { ...t, titles: [...(t.titles || []), { at, duration, text: args.text, style: args.style === 'lower' ? 'lower' : 'center' }] };
     }
+  } else if (tool === 'set_fx') {
+    const c = clip(), fx = { ...c.fx };
+    const pick = (key, allowed) => {
+      if (args[key] === undefined) return;
+      if (args[key] !== 'none' && !allowed.includes(args[key])) fail(`${key} must be none or one of: ${allowed.join(', ')}`);
+      fx[key] = args[key] === 'none' ? undefined : args[key];
+    };
+    pick('preset', ['warm', 'cool', 'bw', 'vintage']);
+    pick('eq', ['voice', 'bass', 'bright']);
+    if (args.stabilize !== undefined) fx.stabilize = args.stabilize === true;
+    if (args.duck !== undefined) {
+      if (c.track[0] !== 'A') fail('duck is for music on an audio track.');
+      fx.duck = args.duck === true;
+    }
+    if (args.key !== undefined) {
+      if (args.key !== 'none' && (c.track[0] !== 'V' || c.track === 'V1' || !/^#[0-9a-f]{6}$/i.test(args.key))) fail('key needs a clip on V2 or higher and a colour like #00ff00.');
+      fx.key = args.key === 'none' ? undefined : args.key;
+    }
+    if (args.lut !== undefined) {
+      const lut = args.lut === 'none' ? undefined : inside(root, args.lut);
+      if (lut && (!/\.cube$/i.test(lut) || !fs.existsSync(lut))) fail('lut must be an existing .cube file.');
+      fx.lut = lut;
+    }
+    next = T.change(t, c.id, { fx });
   } else if (tool === 'add_marker') {
     const at = +number(args.at, 'at').toFixed(2);
     next = T.mark(t, at);

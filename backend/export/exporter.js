@@ -58,6 +58,11 @@ const volume = c => {
 };
 
 const TRANSITIONS = ['fade', 'dissolve', 'wipeleft', 'wiperight', 'slideleft', 'slideright', 'fadeblack', 'fadewhite'];
+const LOOKS = { warm: 'colorbalance=rs=0.08:rm=0.05:bs=-0.08', cool: 'colorbalance=rs=-0.06:bs=0.08', bw: 'hue=s=0', vintage: 'curves=preset=vintage' };
+const EQ = { voice: 'highpass=f=80,equalizer=f=3000:t=q:w=1:g=3', bass: 'bass=g=5', bright: 'treble=g=4' };
+const tone = fx => (Object.hasOwn(EQ, fx.eq) ? `,${EQ[fx.eq]}` : '');
+const steady = fx => (fx.stabilize ? 'deshake,' : '');
+const chroma = fx => (/^#[0-9a-f]{6}$/i.test(fx.key) ? `,format=yuva420p,chromakey=0x${fx.key.slice(1)}:0.15:0.05` : '');
 // Cuts a fraction off each side: [left, top, right, bottom].
 const crop = fx => {
   const [l, t, r, b] = [0, 1, 2, 3].map(i => num(fx.transform?.crop?.[i], 0, 0.45, 0));
@@ -83,7 +88,13 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   const [w, h, crf] = preset === 'youtube' ? [1920, 1080, 18] : preset === 'reel' ? [1080, 1920, 18] : [1280, 720, 27];
   // A reel fills the tall frame and crops the sides; landscape presets keep the whole picture.
   const fit = preset === 'reel' ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}` : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
-  const inputs = [], graph = [], parts = [];
+  const inputs = [], graph = [], parts = [], luts = [];
+  // Colour adjustments, preset look and LUT, in that order. LUT files are copied into the temp folder.
+  const colour = fx => {
+    let f = adjust(fx) + (fx.cinematic ? GRADE : '') + (Object.hasOwn(LOOKS, fx.preset) ? `,${LOOKS[fx.preset]}` : '');
+    if (typeof fx.lut === 'string' && /\.cube$/i.test(fx.lut)) f += `,lut3d=lut${luts.push(fx.lut) - 1}.cube`;
+    return f;
+  };
   let n = 0, cursor = 0;
   const input = (c, image) => { inputs.push(...(image ? ['-loop', '1'] : []), '-ss', String(c.in), '-t', String(T.len(c)), '-i', c.path); return n++; };
   const silent = d => `anullsrc=r=48000:cl=stereo,atrim=0:${d}`;
@@ -95,7 +106,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     }
     const info = await probe(c.path);
     const i = input(c, info.image), j = parts.length;
-    const look = k => `${crop(k.fx)}${fit},setsar=1,fps=30,format=yuv420p${adjust(k.fx)}${k.fx.cinematic ? GRADE : ''}`;
+    const look = k => `${steady(k.fx)}${crop(k.fx)}${fit},setsar=1,fps=30,format=yuv420p${colour(k.fx)},format=yuv420p`;
     const turn = angle(c.fx), tr = c.fx.transition;
     const chain = `[${i}:v]${look(c)}${turn ? `,rotate=${turn}:c=black` : ''}${motion(c, w, h)}${fade(c, '')}`;
     if (TRANSITIONS.includes(tr?.type)) {
@@ -110,7 +121,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
         `[p${j}][b${j}]xfade=transition=${tr.type}:duration=${spare}:offset=0[v${j}]`);
     } else graph.push(`${chain}[v${j}]`);
     graph.push(info.hasAudio && !c.fx.muted
-      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}${fade(c, 'a')}[a${j}]`
+      ? `[${i}:a]${STEREO},apad,atrim=0:${d}${clean(c.fx)}${tone(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)}${fade(c, 'a')}[a${j}]`
       : `${silent(d)}[a${j}]`);
     parts.push(`[v${j}][a${j}]`);
     cursor = c.start + d;
@@ -128,11 +139,11 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     const info = await probe(c.path), i = input(c, info.image), stop = c.start + T.len(c);
     const place = c.fx.transform || {}, size = num(place.size, 0.05, 2, 1), turn = angle(c.fx);
     const spin = turn ? `,format=rgba,rotate=${turn}:c=none:ow=rotw(${turn}):oh=roth(${turn})` : '';
-    graph.push(`[${i}:v]${crop(c.fx)}scale=${Math.round(w * size)}:${Math.round(h * size)}:force_original_aspect_ratio=decrease,fps=30${adjust(c.fx)}${c.fx.cinematic ? GRADE : ''}${spin},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
+    graph.push(`[${i}:v]${steady(c.fx)}${crop(c.fx)}scale=${Math.round(w * size)}:${Math.round(h * size)}:force_original_aspect_ratio=decrease,fps=30${colour(c.fx)}${chroma(c.fx)}${spin},setpts=PTS-STARTPTS+${c.start}/TB[o${k}]`,
       `${top}[o${k}]overlay=(W-w)/2+(${num(place.x, -1, 1, 0)})*W:(H-h)/2+(${num(place.y, -1, 1, 0)})*H:eof_action=pass:enable='between(t,${c.start},${stop})'[t${k}]`);
     top = `[t${k}]`;
     if (info.hasAudio && !c.fx.muted) {
-      graph.push(`[${i}:a]${STEREO}${clean(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
+      graph.push(`[${i}:a]${STEREO}${clean(c.fx)}${tone(c.fx)}${c.fx.loudness ? ',loudnorm=I=-14:TP=-1.5,aresample=48000' : ''}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[s${k}]`);
       overlaySound.push(`[s${k}]`);
     }
   }
@@ -144,14 +155,22 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
   if (lines.length) await fs.writeFile(path.join(cwd, 'captions.srt'), srt(lines));
   if (titles.length) await fs.writeFile(path.join(cwd, 'titles.ass'), ass(titles, w, h));
   graph.push(`${top}${lines.length ? 'subtitles=captions.srt,' : ''}${titles.length ? 'ass=titles.ass,' : ''}format=yuv420p[v]`);
-  const music = on(c => c.track[0] === 'A').map((c, k) => {
-    graph.push(`[${input(c)}:a]${STEREO}${clean(c.fx)}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
-    return `[m${k}]`;
+  // Clips marked duck (music) get quieter while the other sound is playing.
+  const loud = [...overlaySound], soft = [];
+  on(c => c.track[0] === 'A').forEach((c, k) => {
+    graph.push(`[${input(c)}:a]${STEREO}${clean(c.fx)}${tone(c.fx)}${volume(c)},adelay=${Math.round(c.start * 1000)}:all=1[m${k}]`);
+    (c.fx.duck ? soft : loud).push(`[m${k}]`);
   });
-  music.push(...overlaySound);
-  graph.push(music.length
-    ? `[main]${music.join('')}amix=inputs=${music.length + 1}:duration=first:normalize=0,alimiter[a]`
-    : '[main]anull[a]');
+  let lead = '[main]';
+  if (loud.length) {
+    graph.push(`[main]${loud.join('')}amix=inputs=${loud.length + 1}:duration=first:normalize=0[lead]`);
+    lead = '[lead]';
+  }
+  if (soft.length) {
+    graph.push(soft.length > 1 ? `${soft.join('')}amix=inputs=${soft.length}:duration=longest:normalize=0,apad[bed]` : `${soft[0]}apad[bed]`,
+      `${lead}asplit[keep][side]`, '[bed][side]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[under]',
+      '[keep][under]amix=inputs=2:duration=first:normalize=0,alimiter[a]');
+  } else graph.push(`${lead}${loud.length ? 'alimiter' : 'anull'}[a]`);
   // Render to a temp file so a failed or cancelled export never damages an existing video.
   const part = `${path.resolve(out)}.${Date.now()}.part.mp4`;
   const onData = text => {
@@ -159,6 +178,7 @@ module.exports = async function exportTimeline(timeline, out, preset, { signal, 
     if (us && onProgress) onProgress(Math.min(99, Math.round(us / 1e4 / cursor)));
   };
   try {
+    for (const [i, file] of luts.entries()) await fs.copyFile(file, path.join(cwd, `lut${i}.cube`));
     // A file, not an argument: long timelines would pass the Windows command length limit.
     await fs.writeFile(path.join(cwd, 'graph.txt'), graph.join(';'));
     await run('ffmpeg', ['-y', '-nostats', '-progress', 'pipe:1', ...inputs, '-/filter_complex', 'graph.txt', '-map', '[v]', '-map', '[a]',
